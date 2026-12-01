@@ -1,10 +1,8 @@
 package com.example.travel_planning.activity
 
 import com.example.travel_planning.R
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
@@ -64,7 +62,7 @@ class EditTripActivity : ComponentActivity() {
 
         viewModel.loadData(mode, tripId)
 
-        setContent {
+        setTravelContent(TravelDestination.EditTrip) { navigation ->
             TravelPlanningTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     val trip by viewModel.tripState.collectAsStateWithLifecycle()
@@ -81,20 +79,17 @@ class EditTripActivity : ComponentActivity() {
                             if (viewModel.hasChanges()) {
                                 showUnsavedDialog.value = true
                             } else {
-                                intentToMainActivity()
+                                returnToHome(navigation)
                             }
                         },
                         onSaveTrip = {
                             lifecycleScope.launch {
                                 viewModel.saveTrip(mode)
-                                intentToMainActivity()
+                                returnToHome(navigation)
                             }
                         },
                         onAddPlaceClick = {
-                            val intent = Intent(
-                                this@EditTripActivity,
-                                AddPlaceActivity::class.java
-                            ).apply {
+                            val intent = navigation.intentForResult(TravelDestination.PickPlaces).apply {
                                 putExtra("TRIP_ID", tripId)
                                 putStringArrayListExtra(
                                     "SELECTED_PLACE_IDS",
@@ -108,10 +103,7 @@ class EditTripActivity : ComponentActivity() {
                             viewModel.removePlace(placeId)
                         },
                         onPlaceClick = { place ->
-                            val intent = Intent(
-                                this@EditTripActivity,
-                                PlaceDetailActivity::class.java
-                            ).apply {
+                            val intent = navigation.intentForResult(TravelDestination.PlaceDetail).apply {
                                 putExtra("PLACE_ID", place.id)
                                 putExtra("DRAFT_ID", viewModel.draftId)
                                 putExtra("IS_SELECTED", true)
@@ -131,7 +123,7 @@ class EditTripActivity : ComponentActivity() {
                                 lifecycleScope.launch {
                                     viewModel.deleteTrip(tripId)
                                     showDeleteDialog.value = false
-                                    intentToMainActivity()
+                                    returnToHome(navigation)
                                 }
                             },
                             onDismiss = {
@@ -146,12 +138,12 @@ class EditTripActivity : ComponentActivity() {
                                 showUnsavedDialog.value = false
                                 lifecycleScope.launch {
                                     viewModel.saveTrip(mode)
-                                    intentToMainActivity()
+                                    returnToHome(navigation)
                                 }
                             },
                             onDelete = {
                                 showUnsavedDialog.value = false
-                                intentToMainActivity()
+                                returnToHome(navigation)
                             },
                             onDismiss = {
                                 showUnsavedDialog.value = false
@@ -163,9 +155,8 @@ class EditTripActivity : ComponentActivity() {
         }
     }
 
-    private fun intentToMainActivity() {
-        val intent = Intent(this, MainActivity::class.java)
-        startActivity(intent)
+    private fun returnToHome(navigation: TravelActivityNavigation) {
+        navigation.open(TravelDestination.Home)
         overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
         finish()
     }

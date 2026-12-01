@@ -8,6 +8,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -342,7 +343,11 @@ fun PlaceListItem(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onPlaceClick(place) },
+            .clickable(
+                interactionSource = null,
+                indication = LocalIndication.current,
+                onClick = { onPlaceClick(place) }
+            ),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface

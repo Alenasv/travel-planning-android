@@ -29,6 +29,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -426,6 +427,8 @@ fun ListItemCard(
                     )
                     .padding(end = 16.dp)
                     .clickable(
+                        interactionSource = null,
+                        indication = LocalIndication.current,
                         enabled = !isSelectionMode && offsetX.value < -shareWidthPx / 2,
                         onClick = {
                             coroutineScope.launch {
@@ -510,6 +513,8 @@ fun ListItemCard(
                 .then(
                     if (isSelectionMode) {
                         Modifier.clickable(
+                            interactionSource = null,
+                            indication = LocalIndication.current,
                             onClick = {
                                 onSelectTrip(!isSelected)
                             }

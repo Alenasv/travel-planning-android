@@ -1,12 +1,10 @@
 package com.example.travel_planning.activity
 
 import AddToRouteScreen
-import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.material3.Surface
@@ -38,7 +36,7 @@ class AddFromTheCategory : ComponentActivity() {
             viewModel.checkConnection()
         }
 
-        setContent {
+        setTravelContent(TravelDestination.CategoryPlaces) { navigation ->
             TravelPlanningTheme {
                 Surface {
                     val selectedPlaceIds by viewModel.selectedPlaceIds.collectAsStateWithLifecycle()
@@ -66,7 +64,7 @@ class AddFromTheCategory : ComponentActivity() {
                         isOnline = isOnline,
                         onBackClick = { finish() },
                         onPlaceClick = { place, _ ->
-                            val intent = Intent(this@AddFromTheCategory, PlaceDetailActivity::class.java).apply {
+                            val intent = navigation.intentForResult(TravelDestination.PlaceDetail).apply {
                                 putExtra("PLACE_ID", place.id)
                                 putExtra("IS_SELECTED", selectedPlaceIds.contains(place.id))
                                 putExtra("MODE", "SELECTION")
@@ -80,19 +78,21 @@ class AddFromTheCategory : ComponentActivity() {
                             if (selectedPlaces.isEmpty()) {
                                 finish()
                             } else {
-                                val intent = Intent(this, EditTripFromCategory::class.java).apply {
-                                    putStringArrayListExtra(
-                                        "SELECTED_PLACE_IDS",
-                                        ArrayList(selectedPlaces.map { it.id })
-                                    )
-                                }
-                                startActivity(intent)
+                                navigation.open(
+                                    TravelDestination.CategoryTrip,
+                                    Bundle().apply {
+                                        putStringArrayList(
+                                            "SELECTED_PLACE_IDS",
+                                            ArrayList(selectedPlaces.map { it.id })
+                                        )
+                                    }
+                                )
                                 finish()
                             }
                         },
                         onAIClick = {
                             if (isOnline) {
-                                startActivity(Intent(this@AddFromTheCategory, AITripActivity::class.java))
+                                navigation.open(TravelDestination.AiTrip)
                             } else {
                                 Toast.makeText(this@AddFromTheCategory, "Сервер недоступен", Toast.LENGTH_SHORT).show()
                             }

@@ -1,10 +1,8 @@
 package com.example.travel_planning.activity
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.material3.Surface
@@ -40,7 +38,7 @@ class EditTripFromCategory : ComponentActivity() {
 
         viewModel.initSelectedPlaces(this, selectedPlaceIds)
 
-        setContent {
+        setTravelContent(TravelDestination.CategoryTrip) { navigation ->
             TravelPlanningTheme {
                 Surface {
                     val trip by viewModel.tripState.collectAsStateWithLifecycle()
@@ -81,20 +79,17 @@ class EditTripFromCategory : ComponentActivity() {
                             if (!viewModel.isEmpty() && viewModel.hasChanges()) {
                                 showUnsavedDialog.value = true
                             } else {
-                                intentToMainActivity()
+                                returnToHome(navigation)
                             }
                         },
                         onSaveTrip = {
                             if (!viewModel.validateTitle()) {
                                 return@TripEditScreen
                             }
-                            saveTripAndGoToMain()
+                            saveTripAndGoToMain(navigation)
                         },
                         onAddPlaceClick = {
-                            val intent = Intent(
-                                this@EditTripFromCategory,
-                                AddPlaceActivity::class.java
-                            )
+                            val intent = navigation.intentForResult(TravelDestination.PickPlaces)
                             intent.putStringArrayListExtra(
                                 "SELECTED_PLACE_IDS",
                                 ArrayList(trip.places.map { it.id })
@@ -105,10 +100,7 @@ class EditTripFromCategory : ComponentActivity() {
                             viewModel.removePlace(placeId)
                         },
                         onPlaceClick = { place ->
-                            val intent = Intent(
-                                this@EditTripFromCategory,
-                                PlaceDetailActivity::class.java
-                            )
+                            val intent = navigation.intentForResult(TravelDestination.PlaceDetail)
                             intent.putExtra("PLACE_ID", place.id)
                             intent.putExtra("DRAFT_ID", viewModel.draftId)
                             intent.putExtra(
@@ -119,7 +111,7 @@ class EditTripFromCategory : ComponentActivity() {
                             placeDetailLauncher.launch(intent)
                         },
                         deleteTrip = {
-                            intentToMainActivity()
+                            returnToHome(navigation)
                         }
                     )
 
@@ -127,11 +119,11 @@ class EditTripFromCategory : ComponentActivity() {
                         UnsavedTripDialog(
                             onSave = {
                                 showUnsavedDialog.value = false
-                                saveTripAndGoToMain()
+                                saveTripAndGoToMain(navigation)
                             },
                             onDelete = {
                                 showUnsavedDialog.value = false
-                                intentToMainActivity()
+                                returnToHome(navigation)
                             },
                             onDismiss = {
                                 showUnsavedDialog.value = false
@@ -143,15 +135,15 @@ class EditTripFromCategory : ComponentActivity() {
         }
     }
 
-    private fun saveTripAndGoToMain() {
+    private fun saveTripAndGoToMain(navigation: TravelActivityNavigation) {
         lifecycleScope.launch {
             viewModel.saveCreate()
-            intentToMainActivity()
+            returnToHome(navigation)
         }
     }
 
-    private fun intentToMainActivity() {
-        startActivity(Intent(this, MainActivity::class.java))
+    private fun returnToHome(navigation: TravelActivityNavigation) {
+        navigation.open(TravelDestination.Home)
         finish()
     }
 }

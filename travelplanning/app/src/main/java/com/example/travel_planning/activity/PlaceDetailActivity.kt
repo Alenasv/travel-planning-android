@@ -4,7 +4,6 @@ import com.example.travel_planning.R
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.getValue
@@ -29,7 +28,7 @@ class PlaceDetailActivity : ComponentActivity() {
 
         viewModel.initData(this, placeId, isSelectedInitial, intent.getStringExtra("DRAFT_ID"))
 
-        setContent {
+        setTravelContent(TravelDestination.PlaceDetail) {
             TravelPlanningTheme {
                 Surface {
                     val currentPlace by viewModel.currentPlace.collectAsStateWithLifecycle()

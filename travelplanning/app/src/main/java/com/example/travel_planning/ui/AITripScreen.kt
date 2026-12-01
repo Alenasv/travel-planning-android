@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -204,7 +205,11 @@ fun AITripScreen(
                                             text = station,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clickable(enabled = !isGenerating) {
+                                                .clickable(
+                                                    interactionSource = null,
+                                                    indication = LocalIndication.current,
+                                                    enabled = !isGenerating
+                                                ) {
                                                     selectedMetro = station
                                                     metroSearchText = ""
                                                 }
@@ -310,7 +315,12 @@ fun AiMagicGenerateButton(enabled: Boolean, onClick: () -> Unit) {
             .fillMaxWidth()
             .height(80.dp)
             .clip(RoundedCornerShape(20.dp))
-            .clickable(enabled = enabled) { onClick() },
+            .clickable(
+                interactionSource = null,
+                indication = LocalIndication.current,
+                enabled = enabled,
+                onClick = onClick
+            ),
         elevation = CardDefaults.cardElevation(8.dp)
     ) {
         Box(

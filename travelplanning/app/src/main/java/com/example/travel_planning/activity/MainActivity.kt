@@ -4,7 +4,7 @@ import com.example.travel_planning.R
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
+import androidx.core.os.bundleOf
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -30,7 +30,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        setContent {
+        setTravelContent(TravelDestination.Home) { navigation ->
             TravelPlanningTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -82,19 +82,15 @@ class MainActivity : ComponentActivity() {
 
                     MainScreen(
                         onAddTripClick = {
-                            startActivity(Intent(this, AddTripActivity::class.java))
+                            navigation.open(TravelDestination.CreateTrip)
                             overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
                         },
                         onGalleryItemClick = { category ->
-                            val intent = Intent(this, AddFromTheCategory::class.java)
-                            intent.putExtra("CATEGORY", category)
-                            startActivity(intent)
+                            navigation.open(TravelDestination.CategoryPlaces, bundleOf("CATEGORY" to category))
                             overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
                         },
                         onEditTripClick = { tripId ->
-                            val intent = Intent(this, EditTripActivity::class.java)
-                            intent.putExtra("TRIP_ID", tripId)
-                            startActivity(intent)
+                            navigation.open(TravelDestination.EditTrip, bundleOf("TRIP_ID" to tripId))
                             overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
                         },
                         trips = trips,

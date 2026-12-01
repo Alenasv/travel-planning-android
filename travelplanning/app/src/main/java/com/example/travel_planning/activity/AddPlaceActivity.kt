@@ -7,7 +7,6 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.material3.Surface
@@ -40,7 +39,7 @@ class AddPlaceActivity : ComponentActivity() {
             viewModel.checkConnection()
         }
 
-        setContent {
+        setTravelContent(TravelDestination.PickPlaces) { navigation ->
             TravelPlanningTheme {
                 Surface {
                     val selectedPlacesIds by viewModel.selectedPlaceIds.collectAsStateWithLifecycle()
@@ -79,7 +78,7 @@ class AddPlaceActivity : ComponentActivity() {
                             overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
                         },
                         onPlaceClick = { place, isSelected ->
-                            val intent = Intent(this@AddPlaceActivity, PlaceDetailActivity::class.java).apply {
+                            val intent = navigation.intentForResult(TravelDestination.PlaceDetail).apply {
                                 putExtra("PLACE_ID", place.id)
                                 putExtra("IS_SELECTED", isSelected)
                                 putExtra("MODE", "SELECTION")
@@ -91,7 +90,7 @@ class AddPlaceActivity : ComponentActivity() {
                         },
                         onAIClick = {
                             if (isOnline) {
-                                startActivity(Intent(this@AddPlaceActivity, AITripActivity::class.java))
+                                navigation.open(TravelDestination.AiTrip)
                             } else {
                                 Toast.makeText(this@AddPlaceActivity, "Сервер недоступен", Toast.LENGTH_SHORT).show()
                             }
