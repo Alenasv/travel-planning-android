@@ -47,6 +47,16 @@ class EditTripFromCategory : ComponentActivity() {
                     val defaultTitle by viewModel.defaultTitle.collectAsStateWithLifecycle()
                     val highlightTitleError by viewModel.highlightTitleError.collectAsStateWithLifecycle()
 
+                    val addPlaceLauncher = rememberLauncherForActivityResult(
+                        ActivityResultContracts.StartActivityForResult()
+                    ) { result ->
+                        if (result.resultCode == RESULT_OK) {
+                            result.data?.getStringArrayListExtra("SELECTED_PLACE_IDS")?.let { ids ->
+                                viewModel.handleSelectedPlaces(this@EditTripFromCategory, ids)
+                            }
+                        }
+                    }
+
                     val placeDetailLauncher = rememberLauncherForActivityResult(
                         ActivityResultContracts.StartActivityForResult()
                     ) { result ->
@@ -89,7 +99,7 @@ class EditTripFromCategory : ComponentActivity() {
                                 "SELECTED_PLACE_IDS",
                                 ArrayList(trip.places.map { it.id })
                             )
-                            startActivity(intent)
+                            addPlaceLauncher.launch(intent)
                         },
                         onRemovePlaceClick = { placeId ->
                             viewModel.removePlace(placeId)
