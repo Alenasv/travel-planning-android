@@ -10,6 +10,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.navigation.ActivityNavigator
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.activity
 import androidx.navigation.compose.NavHost
@@ -19,7 +20,6 @@ import kotlin.reflect.KClass
 
 internal enum class TravelDestination(val route: String, val activityClass: KClass<out Activity>) {
     Home("home", MainActivity::class),
-    CreateTrip("trips/create", AddTripActivity::class),
     EditTrip("trips/edit", EditTripActivity::class),
     CategoryPlaces("places/category", AddFromTheCategory::class),
     CategoryTrip("trips/from-category", EditTripFromCategory::class),
@@ -63,8 +63,12 @@ private fun TravelActivityNavHost(
         exitTransition = { ExitTransition.None }
     ) {
         composable(startRoute) { content(navigation) }
-        TravelDestination.entries.forEach { destination ->
-            activity(destination.route) { activityClass = destination.activityClass }
-        }
+        travelActivityDestinations()
+    }
+}
+
+internal fun NavGraphBuilder.travelActivityDestinations() {
+    TravelDestination.entries.forEach { destination ->
+        activity(destination.route) { activityClass = destination.activityClass }
     }
 }

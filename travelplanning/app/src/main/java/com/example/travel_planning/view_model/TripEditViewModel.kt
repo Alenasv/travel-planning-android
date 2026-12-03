@@ -54,10 +54,10 @@ class TripEditViewModel @Inject constructor(
 
     suspend fun initCreateMode() {
         if (initialized) return
-        initialized = true
         _defaultTitle.value = repository.getNextDefaultTripName()
         originalTrip = null
         setTrip(Trip(id = 0, title = "", date = "", notes = "", places = emptyList()))
+        initialized = true
     }
 
     suspend fun initEditMode(tripId: Long) {
