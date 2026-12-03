@@ -5,29 +5,18 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import com.example.travel_planning.ui.TripEditScreen
+import com.example.travel_planning.ui.TripEditorMode
+import com.example.travel_planning.ui.TripEditorRoute
 import com.example.travel_planning.ui.theme.TravelPlanningTheme
-import com.example.travel_planning.utils.DeleteConfirmationDialog
-
-import com.example.travel_planning.utils.UnsavedTripDialog
 import com.example.travel_planning.view_model.TripEditViewModel
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class EditTripActivity : ComponentActivity() {
     private val viewModel: TripEditViewModel by viewModels()
 
     private var tripId: Long = -1
-
-    private val showDeleteDialog = mutableStateOf(false)
-    private val showUnsavedDialog = mutableStateOf(false)
 
     private val addPlaceLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -64,93 +53,32 @@ class EditTripActivity : ComponentActivity() {
 
         setTravelContent(TravelDestination.EditTrip) { navigation ->
             TravelPlanningTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    val trip by viewModel.tripState.collectAsStateWithLifecycle()
-
-                    TripEditScreen(
-                        trip = trip,
-                        isCreateMode = (mode == "AI"),
-                        showGeneratedTitle = false,
-                        defaultTitle = "",
-                        onTitleChange = { viewModel.updateTripTitle(it) },
-                        onDateChange = { viewModel.updateTripDate(it) },
-                        onNotesChange = { viewModel.updateTripNotes(it) },
-                        onBackClick = {
-                            if (viewModel.hasChanges()) {
-                                showUnsavedDialog.value = true
-                            } else {
-                                returnToHome(navigation)
-                            }
-                        },
-                        onSaveTrip = {
-                            lifecycleScope.launch {
-                                viewModel.saveTrip(mode)
-                                returnToHome(navigation)
-                            }
-                        },
-                        onAddPlaceClick = {
-                            val intent = navigation.intentForResult(TravelDestination.PickPlaces).apply {
-                                putExtra("TRIP_ID", tripId)
-                                putStringArrayListExtra(
-                                    "SELECTED_PLACE_IDS",
-                                    ArrayList(trip.places.map { it.id })
-                                )
-                            }
-                            addPlaceLauncher.launch(intent)
-                            overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
-                        },
-                        onRemovePlaceClick = { placeId ->
-                            viewModel.removePlace(placeId)
-                        },
-                        onPlaceClick = { place ->
-                            val intent = navigation.intentForResult(TravelDestination.PlaceDetail).apply {
-                                putExtra("PLACE_ID", place.id)
-                                putExtra("DRAFT_ID", viewModel.draftId)
-                                putExtra("IS_SELECTED", true)
-                                putExtra("MODE", "SELECTION")
-                            }
-                            placeDetailLauncher.launch(intent)
-                        },
-                        deleteTrip = {
-                            showDeleteDialog.value = true
+                TripEditorRoute(
+                    viewModel = viewModel,
+                    mode = if (mode == "AI") TripEditorMode.Ai else TripEditorMode.Edit,
+                    scope = lifecycleScope,
+                    onBack = { returnToHome(navigation) },
+                    onClose = { returnToHome(navigation) },
+                    saveTrip = { viewModel.saveTrip(mode) },
+                    onPickPlaces = { ids ->
+                        val intent = navigation.intentForResult(TravelDestination.PickPlaces).apply {
+                            putExtra("TRIP_ID", tripId)
+                            putStringArrayListExtra("SELECTED_PLACE_IDS", ArrayList(ids))
                         }
-                    )
-
-                    if (showDeleteDialog.value) {
-                        DeleteConfirmationDialog(
-                            title = "Вы уверены, что хотите удалить?",
-                            onConfirm = {
-                                lifecycleScope.launch {
-                                    viewModel.deleteTrip(tripId)
-                                    showDeleteDialog.value = false
-                                    returnToHome(navigation)
-                                }
-                            },
-                            onDismiss = {
-                                showDeleteDialog.value = false
-                            }
-                        )
-                    }
-
-                    if (showUnsavedDialog.value) {
-                        UnsavedTripDialog(
-                            onSave = {
-                                showUnsavedDialog.value = false
-                                lifecycleScope.launch {
-                                    viewModel.saveTrip(mode)
-                                    returnToHome(navigation)
-                                }
-                            },
-                            onDelete = {
-                                showUnsavedDialog.value = false
-                                returnToHome(navigation)
-                            },
-                            onDismiss = {
-                                showUnsavedDialog.value = false
-                            }
-                        )
-                    }
-                }
+                        addPlaceLauncher.launch(intent)
+                        overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
+                    },
+                    onOpenPlace = { id, isSelected ->
+                        val intent = navigation.intentForResult(TravelDestination.PlaceDetail).apply {
+                            putExtra("PLACE_ID", id)
+                            putExtra("DRAFT_ID", viewModel.draftId)
+                            putExtra("IS_SELECTED", isSelected)
+                            putExtra("MODE", "SELECTION")
+                        }
+                        placeDetailLauncher.launch(intent)
+                    },
+                    deleteSavedTrip = { viewModel.deleteTrip(tripId) }
+                )
             }
         }
     }

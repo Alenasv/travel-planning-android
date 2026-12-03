@@ -7,17 +7,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.*
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import com.example.travel_planning.db.AppDatabase
-import com.example.travel_planning.repository.TripRepository
-import com.example.travel_planning.ui.TripEditScreen
+import com.example.travel_planning.ui.TripEditorMode
+import com.example.travel_planning.ui.TripEditorRoute
 import com.example.travel_planning.ui.theme.TravelPlanningTheme
-import com.example.travel_planning.utils.Place
-import com.example.travel_planning.utils.UnsavedTripDialog
 import com.example.travel_planning.view_model.TripEditViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
@@ -42,76 +35,31 @@ class AddTripActivity : ComponentActivity() {
 
         setTravelContent(TravelDestination.CreateTrip) { navigation ->
             TravelPlanningTheme {
-                Surface {
-                    val trip by viewModel.tripState.collectAsStateWithLifecycle()
-                    val defaultTitle by viewModel.defaultTitle.collectAsStateWithLifecycle()
-                    val hasReturnedFromChild by viewModel.hasReturnedFromChild.collectAsStateWithLifecycle()
-                    val showUnsavedDialog = remember { mutableStateOf(false) }
-
-                    TripEditScreen(
-                        trip = trip,
-                        isCreateMode = true,
-                        defaultTitle = defaultTitle,
-                        showGeneratedTitle = hasReturnedFromChild,
-                        onTitleChange = { viewModel.updateTripTitle(it) },
-                        onDateChange = { viewModel.updateTripDate(it) },
-                        onNotesChange = { viewModel.updateTripNotes(it) },
-                        onBackClick = {
-                            if (viewModel.hasChanges()) {
-                                showUnsavedDialog.value = true
-                            } else {
-                                finish()
-                                overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
-                            }
-                        },
-                        onSaveTrip = {
-                            lifecycleScope.launch {
-                                viewModel.saveCreate()
-                                returnToHome(navigation)
-                            }
-                        },
-                        onAddPlaceClick = {
-                            val intent = navigation.intentForResult(TravelDestination.PickPlaces)
-                            intent.putStringArrayListExtra(
-                                "SELECTED_PLACE_IDS",
-                                ArrayList(trip.places.map { it.id })
-                            )
-                            addPlaceLauncher.launch(intent)
-                        },
-                        onRemovePlaceClick = { placeId ->
-                            viewModel.removePlace(placeId)
-                        },
-                        onPlaceClick = { place ->
-                            val intent = navigation.intentForResult(TravelDestination.PlaceDetail).apply {
-                                putExtra("PLACE_ID", place.id)
-                                putExtra("DRAFT_ID", viewModel.draftId)
-                                putExtra("IS_SELECTED", true)
-                                putExtra("MODE", "SELECTION")
-                            }
-                            placeDetailLauncher.launch(intent)
-                        },
-                        deleteTrip = {}
-                    )
-
-                    if (showUnsavedDialog.value) {
-                        UnsavedTripDialog(
-                            onSave = {
-                                showUnsavedDialog.value = false
-                                lifecycleScope.launch {
-                                    viewModel.saveCreate()
-                                    returnToHome(navigation)
-                                }
-                            },
-                            onDelete = {
-                                showUnsavedDialog.value = false
-                                returnToHome(navigation)
-                            },
-                            onDismiss = {
-                                showUnsavedDialog.value = false
-                            }
-                        )
+                TripEditorRoute(
+                    viewModel = viewModel,
+                    mode = TripEditorMode.Create,
+                    scope = lifecycleScope,
+                    onBack = {
+                        finish()
+                        overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
+                    },
+                    onClose = { returnToHome(navigation) },
+                    saveTrip = { viewModel.saveCreate() },
+                    onPickPlaces = { ids ->
+                        val intent = navigation.intentForResult(TravelDestination.PickPlaces)
+                        intent.putStringArrayListExtra("SELECTED_PLACE_IDS", ArrayList(ids))
+                        addPlaceLauncher.launch(intent)
+                    },
+                    onOpenPlace = { id, isSelected ->
+                        val intent = navigation.intentForResult(TravelDestination.PlaceDetail).apply {
+                            putExtra("PLACE_ID", id)
+                            putExtra("DRAFT_ID", viewModel.draftId)
+                            putExtra("IS_SELECTED", isSelected)
+                            putExtra("MODE", "SELECTION")
+                        }
+                        placeDetailLauncher.launch(intent)
                     }
-                }
+                )
             }
         }
     }

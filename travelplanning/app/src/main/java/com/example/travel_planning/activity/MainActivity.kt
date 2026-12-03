@@ -1,30 +1,21 @@
 package com.example.travel_planning.activity
 
-import com.example.travel_planning.R
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.core.os.bundleOf
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
-
-import com.example.travel_planning.ui.MainScreen
-import com.example.travel_planning.ui.theme.TravelPlanningTheme
-import com.example.travel_planning.utils.DeleteConfirmationDialog
-import com.example.travel_planning.view_model.MainViewModel
-import kotlinx.coroutines.launch
 import androidx.activity.viewModels
+import androidx.core.os.bundleOf
+import androidx.lifecycle.lifecycleScope
+import com.example.travel_planning.R
+import com.example.travel_planning.ui.HomeRoute
+import com.example.travel_planning.ui.theme.TravelPlanningTheme
+import com.example.travel_planning.view_model.MainViewModel
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
-    private var onSelectionReset: (() -> Unit)? = null
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,76 +23,31 @@ class MainActivity : ComponentActivity() {
 
         setTravelContent(TravelDestination.Home) { navigation ->
             TravelPlanningTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background
-                ) {
-                    val showDeleteDialog by viewModel.showDeleteDialog.collectAsStateWithLifecycle()
-                    val trips by viewModel.trips.collectAsStateWithLifecycle()
-
-                    val allPlaces by viewModel.allPlaces.collectAsStateWithLifecycle()
-                    val isLoadingState by viewModel.isLoadingState.collectAsStateWithLifecycle()
-
-                    LaunchedEffect(Unit) {
-                        viewModel.loadInitialData()
-                    }
-                    val handleDelete: (List<Long>) -> Unit = { ids ->
-                        viewModel.requestDeleteTrips(ids)
-                    }
-
-                    val onResetSelection: () -> Unit = {
-                        onSelectionReset?.invoke()
-                    }
-
-                    if (showDeleteDialog) {
-                        DeleteConfirmationDialog(
-                            title = "Удалить выбранные записи?",
-                            onConfirm = {
-                                viewModel.confirmDelete()
-                                onResetSelection()
-                            },
-                            onDismiss = {
-                                viewModel.dismissDeleteDialog()
-                                onResetSelection()
-                            }
-                        )
-                    }
-
-                    val handleShare: (Long) -> Unit = { tripId ->
+                HomeRoute(
+                    viewModel = viewModel,
+                    onAddTrip = {
+                        navigation.open(TravelDestination.CreateTrip)
+                        overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
+                    },
+                    onOpenCategory = { category ->
+                        navigation.open(TravelDestination.CategoryPlaces, bundleOf("CATEGORY" to category))
+                        overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
+                    },
+                    onEditTrip = { tripId ->
+                        navigation.open(TravelDestination.EditTrip, bundleOf("TRIP_ID" to tripId))
+                        overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
+                    },
+                    onShareTrip = { tripId ->
                         lifecycleScope.launch {
                             val text = viewModel.buildShareText(tripId) ?: return@launch
-
                             val intent = Intent(Intent.ACTION_SEND).apply {
                                 putExtra(Intent.EXTRA_TEXT, text)
                                 type = "text/plain"
                             }
-
                             startActivity(Intent.createChooser(intent, "Поделиться поездкой"))
                         }
                     }
-
-                    MainScreen(
-                        onAddTripClick = {
-                            navigation.open(TravelDestination.CreateTrip)
-                            overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
-                        },
-                        onGalleryItemClick = { category ->
-                            navigation.open(TravelDestination.CategoryPlaces, bundleOf("CATEGORY" to category))
-                            overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
-                        },
-                        onEditTripClick = { tripId ->
-                            navigation.open(TravelDestination.EditTrip, bundleOf("TRIP_ID" to tripId))
-                            overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
-                        },
-                        trips = trips,
-                        allPlaces = allPlaces,
-                        isLoadingState = isLoadingState,
-                        onDeleteTrips = handleDelete,
-                        onSelectionResetCallback = { callback ->
-                            onSelectionReset = callback
-                        }, onShareTripClick = handleShare
-                    )
-                }
+                )
             }
         }
     }

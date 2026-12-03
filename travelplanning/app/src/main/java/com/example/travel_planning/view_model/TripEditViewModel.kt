@@ -36,8 +36,6 @@ class TripEditViewModel @Inject constructor(
     val defaultTitle = _defaultTitle.asStateFlow()
     private val _hasReturnedFromChild = MutableStateFlow(false)
     val hasReturnedFromChild = _hasReturnedFromChild.asStateFlow()
-    private val _highlightTitleError = MutableStateFlow(false)
-    val highlightTitleError = _highlightTitleError.asStateFlow()
     private var initialized = restored != null
     private val saveMutex = Mutex()
 
@@ -81,10 +79,7 @@ class TripEditViewModel @Inject constructor(
         if (mode == "AI") saveCreate() else saveEdit()
     }
 
-    fun updateTripTitle(title: String) {
-        change { it.copy(title = title) }
-        if (title.isNotBlank()) _highlightTitleError.value = false
-    }
+    fun updateTripTitle(title: String) = change { it.copy(title = title) }
     fun updateTripDate(date: String) = change { it.copy(date = date) }
     fun updateTripNotes(notes: String) = change { it.copy(notes = notes) }
 
@@ -92,6 +87,12 @@ class TripEditViewModel @Inject constructor(
         if (initialized) return
         initialized = true
         handleSelectedPlaces(context, selectedIds)
+    }
+
+    suspend fun prepareDefaultTitle() {
+        if (_defaultTitle.value.isNotBlank()) return
+        _defaultTitle.value = repository.getNextDefaultTripName()
+        change { it }
     }
 
     fun handleSelectedPlaces(context: Context, selectedIds: List<String>) {
@@ -111,11 +112,6 @@ class TripEditViewModel @Inject constructor(
         if (it.places.any { p -> p.id == place.id }) it else it.copy(places = it.places + place)
     }
     fun onReturnedFromChild() { _hasReturnedFromChild.value = true }
-    fun validateTitle(): Boolean {
-        val valid = _tripState.value.title.isNotBlank()
-        _highlightTitleError.value = !valid
-        return valid
-    }
     fun hasChanges(): Boolean {
         val current = _tripState.value
         return originalTrip?.let { current != it }

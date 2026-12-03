@@ -5,10 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
-import androidx.compose.material3.Surface
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.travel_planning.ui.PlaceDetailScreen
+import com.example.travel_planning.ui.PlaceDetailRoute
 import com.example.travel_planning.ui.theme.TravelPlanningTheme
 import com.example.travel_planning.viewmodel.PlaceDetailViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -30,28 +27,8 @@ class PlaceDetailActivity : ComponentActivity() {
 
         setTravelContent(TravelDestination.PlaceDetail) {
             TravelPlanningTheme {
-                Surface {
-                    val currentPlace by viewModel.currentPlace.collectAsStateWithLifecycle()
-                    val isSelected by viewModel.isSelected.collectAsStateWithLifecycle()
-                    val imageFile by viewModel.imageFile.collectAsStateWithLifecycle()
-
-                    PlaceDetailScreen(
-                        place = currentPlace,
-                        isSelected = isSelected,
-                        imageFile = imageFile,
-                        onBackClick = {
-                            handleBackAction(placeId, isSelected, mode)
-                        },
-                        onAddToRouteClick = {
-                            viewModel.toggleRouteSelection()
-
-                            handleBackAction(
-                                placeId = placeId,
-                                isSelected = viewModel.isSelected.value,
-                                mode = mode
-                            )
-                        }
-                    )
+                PlaceDetailRoute(viewModel) { isSelected ->
+                    handleBackAction(placeId, isSelected, mode)
                 }
             }
         }
