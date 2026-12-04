@@ -28,16 +28,6 @@
             </intent-filter>
 
         </activity>
-        <activity
-            android:name=".activity.AITripActivity"
-            android:exported="false" />
-        <activity
-            android:name=".activity.AddPlaceActivity"
-            android:exported="false" />
-        <activity android:name=".activity.PlaceDetailActivity"
-            android:exported="false" />
-        <activity android:name=".activity.EditTripActivity"
-            android:exported="false" />
     </application>
 
 </manifest>

@@ -1,4 +1,4 @@
-﻿package com.example.travel_planning.activity
+package com.example.travel_planning.activity
 
 import android.os.Bundle
 import androidx.compose.foundation.layout.Box
@@ -21,11 +21,11 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
+import com.example.travel_planning.repository.DraftStore
 import com.example.travel_planning.ui.PlaceDetailRoute
 import com.example.travel_planning.ui.PlacePickerRoute
 import com.example.travel_planning.ui.TripEditorMode
 import com.example.travel_planning.utils.loadJsonListFromInternal
-import com.example.travel_planning.view_model.TripEditViewModel
 import com.example.travel_planning.viewmodel.AddPlaceViewModel
 import com.example.travel_planning.viewmodel.PlaceDetailViewModel
 import kotlinx.coroutines.Dispatchers
@@ -37,24 +37,26 @@ private const val PLACE_DETAIL_SCREEN = "places/detail/screen"
 private const val CATEGORY_TRIP_SCREEN = "trips/from-category/screen"
 private const val CATEGORY = "category"
 private const val INITIAL_IDS = "initialPlaceIds"
-private const val PICKED_IDS = "pickedPlaceIds"
-private const val PLACE_ID = "placeId"
-private const val SELECTED = "selected"
+internal const val PICKED_IDS = "pickedPlaceIds"
+internal const val PLACE_ID = "placeId"
+internal const val SELECTED = "selected"
 private const val DRAFT_ID = "draftId"
-private const val PLACE_SELECTION = "placeSelection"
+internal const val PLACE_SELECTION = "placeSelection"
 
 internal fun NavHostController.openPlacePicker(
     initialIds: List<String> = emptyList(),
-    category: String? = null
+    category: String? = null,
+    draftId: String? = null
 ) {
     navigate(PICK_PLACES_SCREEN)
     requireNotNull(currentBackStackEntry).savedStateHandle.apply {
         set(INITIAL_IDS, ArrayList(initialIds))
         set(CATEGORY, category)
+        set(DRAFT_ID, draftId)
     }
 }
 
-private fun NavHostController.openPlaceDetail(placeId: String, isSelected: Boolean, draftId: String? = null) {
+internal fun NavHostController.openPlaceDetail(placeId: String, isSelected: Boolean, draftId: String? = null) {
     navigate(PLACE_DETAIL_SCREEN)
     requireNotNull(currentBackStackEntry).savedStateHandle.apply {
         set(PLACE_ID, placeId)
@@ -65,18 +67,23 @@ private fun NavHostController.openPlaceDetail(placeId: String, isSelected: Boole
 
 internal fun NavGraphBuilder.placeDestinations(
     controller: NavHostController,
-    activityNavigation: TravelActivityNavigation
+    drafts: DraftStore
 ) {
     composable(PICK_PLACES_SCREEN) { entry ->
         val context = LocalContext.current.applicationContext
         val viewModel: AddPlaceViewModel = hiltViewModel(entry)
         val state = entry.savedStateHandle
         val category = state.get<String>(CATEGORY)
+        val draftId = state.get<String>(DRAFT_ID)
         val initialIds = state.get<ArrayList<String>>(INITIAL_IDS).orEmpty()
 
         val places by produceState(viewModel.navigationCatalog, entry) {
             if (value == null) {
-                val catalog = withContext(Dispatchers.IO) { loadJsonListFromInternal(context, "places.json") }
+                val catalog = withContext(Dispatchers.IO) {
+                    val cachedPlaces = loadJsonListFromInternal(context, "places.json")
+                    val draftPlaces = draftId?.let(drafts::read)?.trip?.places.orEmpty()
+                    (cachedPlaces + draftPlaces).distinctBy { it.id }
+                }
                 viewModel.initNavigationPicker(catalog, initialIds, category)
                 value = viewModel.navigationCatalog
             }
@@ -104,7 +111,7 @@ internal fun NavGraphBuilder.placeDestinations(
                     }
                 },
                 onOpenPlace = { id, selected ->
-                    if (controller.isCurrent(entry)) controller.openPlaceDetail(id, selected)
+                    if (controller.isCurrent(entry)) controller.openPlaceDetail(id, selected, draftId)
                 },
                 onSave = save@{ ids ->
                     if (!controller.isCurrent(entry)) return@save
@@ -120,7 +127,7 @@ internal fun NavGraphBuilder.placeDestinations(
                     }
                 },
                 onOpenAi = {
-                    if (controller.isCurrent(entry)) activityNavigation.open(TravelDestination.AiTrip)
+                    if (controller.isCurrent(entry)) controller.openAiTrip()
                 }
             )
         }
@@ -150,72 +157,22 @@ internal fun NavGraphBuilder.placeDestinations(
 
     composable(CATEGORY_TRIP_SCREEN) { entry ->
         val ids = entry.savedStateHandle.get<ArrayList<String>>(INITIAL_IDS).orEmpty()
-        controller.TripCreationDestination(entry, TripEditorMode.Category, ids)
+        controller.TripEditorDestination(entry, TripEditorMode.Category, ids)
     }
 }
 
-@Composable
-internal fun NavHostController.TripCreationDestination(
-    entry: NavBackStackEntry,
-    mode: TripEditorMode,
-    initialIds: List<String> = emptyList()
-) {
-    val context = LocalContext.current.applicationContext
-    val viewModel: TripEditViewModel = hiltViewModel(entry)
-    val fromCategory = mode == TripEditorMode.Category
-
-    val ready by produceState(false, entry) {
-        if (fromCategory) {
-            viewModel.initSelectedPlaces(context, initialIds)
-            viewModel.prepareDefaultTitle()
-        } else {
-            viewModel.initCreateMode()
-        }
-        value = true
-    }
-
-    if (!ready) {
-        PlaceNavigationLoading()
-        return
-    }
-
-    val applyingPickerResult = ObservePlaceResult<ArrayList<String>>(entry, PICKED_IDS) { ids ->
-        viewModel.handleSelectedPlaces(context, ids)
-        if (!fromCategory) viewModel.onReturnedFromChild()
-    }
-    val applyingDetailResult = ObservePlaceResult<Bundle>(entry, PLACE_SELECTION) { result ->
-        val id = result.getString(PLACE_ID) ?: return@ObservePlaceResult
-        val selected = result.getBoolean(SELECTED)
-        if (fromCategory) viewModel.handlePlaceDetailResult(context, id, selected)
-        else if (!selected) viewModel.removePlace(id)
-    }
-
-    if (applyingPickerResult || applyingDetailResult) {
-        PlaceNavigationLoading()
-        return
-    }
-
-    CreateTripRoute(
-        viewModel = viewModel,
-        mode = mode,
-        onClose = { if (isCurrent(entry)) popBackStack() },
-        onPickPlaces = { ids -> if (isCurrent(entry)) openPlacePicker(ids) },
-        onOpenPlace = { id, selected -> if (isCurrent(entry)) openPlaceDetail(id, selected, viewModel.draftId) }
-    )
-}
-
-private fun NavHostController.isCurrent(entry: NavBackStackEntry): Boolean =
+internal fun NavHostController.isCurrent(entry: NavBackStackEntry): Boolean =
     currentBackStackEntry?.id == entry.id
 
 @Composable
-private fun PlaceNavigationLoading() {
+internal fun PlaceNavigationLoading() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         CircularProgressIndicator()
     }
 }
 
 @Composable
-private fun <T : Any> ObservePlaceResult(entry: NavBackStackEntry, key: String, onResult: (T) -> Unit): Boolean {
+internal fun <T : Any> ObservePlaceResult(entry: NavBackStackEntry, key: String, onResult: (T) -> Unit): Boolean {
     val callback by rememberUpdatedState(onResult)
     val state = entry.savedStateHandle
     val results = state.getStateFlow<T?>(key, null)

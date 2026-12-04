@@ -12,19 +12,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.core.os.bundleOf
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.travel_planning.R
+import com.example.travel_planning.repository.DraftStore
 import com.example.travel_planning.ui.HomeRoute
 import com.example.travel_planning.ui.TripEditorMode
 import com.example.travel_planning.ui.theme.TravelPlanningTheme
 import com.example.travel_planning.view_model.MainViewModel
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.launch
 
 private const val HOME_SCREEN = "home/screen"
@@ -38,6 +37,7 @@ private val screenFade = tween<Float>(
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
+    @Inject lateinit var drafts: DraftStore
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,7 +45,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             TravelPlanningTheme {
                 val controller = rememberNavController()
-                val navigation = remember(controller) { TravelActivityNavigation(controller) }
 
                 Surface(modifier = Modifier.fillMaxSize()) {
                     NavHost(
@@ -71,19 +70,18 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 onEditTrip = { tripId ->
-                                    navigation.open(TravelDestination.EditTrip, bundleOf("TRIP_ID" to tripId))
-                                    overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
+                                    if (controller.isCurrent(entry)) controller.openSavedTrip(tripId)
                                 },
                                 onShareTrip = ::shareTrip
                             )
                         }
 
                         composable(CREATE_TRIP_SCREEN) { entry ->
-                            controller.TripCreationDestination(entry, TripEditorMode.Create)
+                            controller.TripEditorDestination(entry, TripEditorMode.Create)
                         }
 
-                        placeDestinations(controller, navigation)
-                        travelActivityDestinations()
+                        placeDestinations(controller, drafts)
+                        tripDestinations(controller, HOME_SCREEN)
                     }
                 }
             }

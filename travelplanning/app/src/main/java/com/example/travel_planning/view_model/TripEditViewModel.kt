@@ -3,7 +3,6 @@ package com.example.travel_planning.view_model
 import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import com.example.travel_planning.repository.DraftStore
 import com.example.travel_planning.repository.TripDraft
 import com.example.travel_planning.repository.TripRepository
@@ -14,7 +13,6 @@ import com.example.travel_planning.utils.toEntity
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -62,21 +60,11 @@ class TripEditViewModel @Inject constructor(
 
     suspend fun initEditMode(tripId: Long) {
         if (initialized) return
-        initialized = true
         val trip = repository.getTripForUI(tripId) ?: error("Trip not found: $tripId")
         originalTrip = trip
         _defaultTitle.value = trip.title
         setTrip(trip)
-    }
-
-    fun loadData(mode: String, tripId: Long) {
-        viewModelScope.launch {
-            if (mode == "AI") initCreateMode() else initEditMode(tripId)
-        }
-    }
-
-    suspend fun saveTrip(mode: String) {
-        if (mode == "AI") saveCreate() else saveEdit()
+        initialized = true
     }
 
     fun updateTripTitle(title: String) = change { it.copy(title = title) }
