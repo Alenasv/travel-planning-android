@@ -15,13 +15,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.core.os.bundleOf
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.travel_planning.R
 import com.example.travel_planning.ui.HomeRoute
+import com.example.travel_planning.ui.TripEditorMode
 import com.example.travel_planning.ui.theme.TravelPlanningTheme
 import com.example.travel_planning.view_model.MainViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -66,8 +66,9 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 onOpenCategory = { category ->
-                                    navigation.open(TravelDestination.CategoryPlaces, bundleOf("CATEGORY" to category))
-                                    overridePendingTransition(R.anim.fade_in_fast, R.anim.fade_out_fast)
+                                    if (controller.currentBackStackEntry?.id == entry.id) {
+                                        controller.openPlacePicker(category = category)
+                                    }
                                 },
                                 onEditTrip = { tripId ->
                                     navigation.open(TravelDestination.EditTrip, bundleOf("TRIP_ID" to tripId))
@@ -78,17 +79,10 @@ class MainActivity : ComponentActivity() {
                         }
 
                         composable(CREATE_TRIP_SCREEN) { entry ->
-                            CreateTripRoute(
-                                viewModel = hiltViewModel(entry),
-                                navigation = navigation,
-                                onClose = {
-                                    if (controller.currentBackStackEntry?.id == entry.id) {
-                                        controller.popBackStack()
-                                    }
-                                }
-                            )
+                            controller.TripCreationDestination(entry, TripEditorMode.Create)
                         }
 
+                        placeDestinations(controller, navigation)
                         travelActivityDestinations()
                     }
                 }

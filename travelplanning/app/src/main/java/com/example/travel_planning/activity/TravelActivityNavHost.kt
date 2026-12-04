@@ -21,8 +21,6 @@ import kotlin.reflect.KClass
 internal enum class TravelDestination(val route: String, val activityClass: KClass<out Activity>) {
     Home("home", MainActivity::class),
     EditTrip("trips/edit", EditTripActivity::class),
-    CategoryPlaces("places/category", AddFromTheCategory::class),
-    CategoryTrip("trips/from-category", EditTripFromCategory::class),
     PickPlaces("places/pick", AddPlaceActivity::class),
     PlaceDetail("places/detail", PlaceDetailActivity::class),
     AiTrip("trips/ai", AITripActivity::class)

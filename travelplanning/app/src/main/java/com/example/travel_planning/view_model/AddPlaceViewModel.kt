@@ -1,6 +1,7 @@
 package com.example.travel_planning.viewmodel
 
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.travel_planning.network.Api
@@ -17,7 +18,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class AddPlaceViewModel @Inject constructor(
-    private val api: Api
+    private val api: Api,
+    private val savedState: SavedStateHandle
 ) : ViewModel() {
 
     private val _selectedPlaceIds = MutableStateFlow<Set<String>>(emptySet())
@@ -33,6 +35,8 @@ class AddPlaceViewModel @Inject constructor(
     val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
 
     private val _allPlaces = MutableStateFlow<List<Place>>(emptyList())
+    internal var navigationCatalog: List<Place>? = null
+        private set
 
     val filteredPlaces: StateFlow<List<Place>> = combine(
         _allPlaces,
@@ -54,6 +58,17 @@ class AddPlaceViewModel @Inject constructor(
         _allPlaces.value = places
     }
 
+    fun initNavigationPicker(places: List<Place>, initialIds: List<String>, initialCategory: String?) {
+        if (navigationCatalog != null) return
+        initPlaces(places)
+
+        val savedIds = savedState.get<ArrayList<String>>("pickerSelection")
+        setInitialSelectedPlaces((savedIds ?: initialIds).toSet())
+        setInitialCategory(savedState.get<String>("pickerCategory") ?: initialCategory ?: "Все")
+        navigationCatalog = places
+        checkConnection()
+    }
+
     fun setInitialSelectedPlaces(ids: Set<String>) {
         _selectedPlaceIds.value = ids
     }
@@ -66,10 +81,14 @@ class AddPlaceViewModel @Inject constructor(
         _selectedPlaceIds.value =
             if (toggled) _selectedPlaceIds.value + placeId
             else _selectedPlaceIds.value - placeId
+        if (navigationCatalog != null) {
+            savedState["pickerSelection"] = ArrayList(_selectedPlaceIds.value)
+        }
     }
 
     fun selectCategory(category: String) {
         _selectedCategory.value = category
+        if (navigationCatalog != null) savedState["pickerCategory"] = category
     }
 
     fun changeSearchQuery(query: TextFieldValue) {

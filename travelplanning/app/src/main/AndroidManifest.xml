@@ -38,10 +38,6 @@
             android:exported="false" />
         <activity android:name=".activity.EditTripActivity"
             android:exported="false" />
-        <activity android:name=".activity.AddFromTheCategory"
-            android:exported="false" />
-        <activity android:name=".activity.EditTripFromCategory"
-            android:exported="false" />
     </application>
 
 </manifest>
