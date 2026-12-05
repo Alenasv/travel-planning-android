@@ -2,6 +2,7 @@ package com.example.travel_planning.repository
 
 import com.example.travel_planning.db.AppDatabase
 import androidx.room.withTransaction
+import com.example.travel_planning.BuildConfig
 import com.example.travel_planning.db.dao.PlaceDao
 import com.example.travel_planning.db.dao.TripDao
 import com.example.travel_planning.db.entities.*
@@ -20,7 +21,8 @@ import javax.inject.Singleton
 class TripRepository @Inject constructor(
     private val database: AppDatabase,
     private val tripDao: TripDao,
-    private val placeDao: PlaceDao
+    private val placeDao: PlaceDao,
+    private val interactions: InteractionQueue
 ) {
 
     suspend fun createTrip(name: String, date: String? = null, notes: String? = null): Long {
@@ -50,12 +52,24 @@ class TripRepository @Inject constructor(
 
     suspend fun saveTrip(id: Long, name: String, date: String, notes: String, places: List<PlaceEntity>): Long =
         database.withTransaction {
+            val previousPlaceIds = if (BuildConfig.DEBUG && id != 0L) {
+                tripDao.getOrderedPlaces(id).map { it.place_id }.toSet()
+            } else {
+                emptySet()
+            }
             val tripId = if (id == 0L) tripDao.insertTrip(TripEntity(name = name, date = date, notes = notes))
                 else {
                     tripDao.updateTrip(TripEntity(id_ = id, name = name, date = date, notes = notes))
                     id
                 }
             replaceTripPlaces(tripId, places)
+            if (BuildConfig.DEBUG) {
+                places.distinctBy { it.place_id }.forEach { place ->
+                    if (place.place_id !in previousPlaceIds) {
+                        interactions.enqueue("place_added", place.category, place.place_id)
+                    }
+                }
+            }
             tripId
         }
 

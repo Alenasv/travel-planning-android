@@ -25,6 +25,13 @@ import java.util.UUID
 
 class PersistenceTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    private fun tripRepository(db: AppDatabase) = TripRepository(
+        db,
+        db.tripDao(),
+        db.placeDao(),
+        InteractionQueue(db.interactionEventDao(), InstallationIdStore(context))
+    )
     private fun place(id: String) = PlaceEntity(place_id = id, name = id, category = "Test",
         address = "", work_time = null, description = null, imageFilename = null, tags = null)
 
@@ -33,13 +40,13 @@ class PersistenceTest {
         val name = "test-${UUID.randomUUID()}.db"
         var db = Room.databaseBuilder(context, AppDatabase::class.java, name).build()
         try {
-            var repo = TripRepository(db, db.tripDao(), db.placeDao())
+            var repo = tripRepository(db)
             val first = repo.saveTrip(0, "First", "", "", listOf(place("b"), place("a")))
             val second = repo.saveTrip(0, "Second", "", "", listOf(place("a")))
             repo.deleteTripById(second)
             db.close()
             db = Room.databaseBuilder(context, AppDatabase::class.java, name).build()
-            repo = TripRepository(db, db.tripDao(), db.placeDao())
+            repo = tripRepository(db)
             assertEquals(listOf("b", "a"), repo.getTripForUI(first)!!.places.map { it.id })
             assertNotNull(repo.getPlaceForUI("a"))
         } finally {
@@ -52,7 +59,7 @@ class PersistenceTest {
     fun failedSaveRollsBackTripAndPlaces() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         try {
-            val repo = TripRepository(db, db.tripDao(), db.placeDao())
+            val repo = tripRepository(db)
             val existing = repo.saveTrip(0, "Original", "", "", listOf(place("old")))
             db.openHelper.writableDatabase.execSQL("""
                 CREATE TRIGGER reject_place BEFORE INSERT ON place
@@ -79,6 +86,55 @@ class PersistenceTest {
     }
 
     @Test
+    fun recordsOnlyPlacesNewlySavedInATrip() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val repo = tripRepository(db)
+            val events = db.interactionEventDao()
+            val tripId = repo.saveTrip(0, "Trip", "", "", listOf(place("old")))
+            val first = events.pending(10).single()
+            assertEquals("old", first.placeId)
+
+            repo.saveTrip(tripId, "Trip", "", "Updated notes", listOf(place("old")))
+            assertEquals(listOf(first), events.pending(10))
+
+            repo.saveTrip(tripId, "Trip", "", "", listOf(place("new"), place("new"), place("old")))
+            repo.saveTrip(tripId, "Trip", "", "", listOf(place("new")))
+            val saved = events.pending(10)
+            assertEquals(2, saved.size)
+            assertEquals(setOf("old", "new"), saved.map { it.placeId }.toSet())
+            assertTrue(saved.all { it.type == "place_added" && it.category == "Test" })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun failedPlaceEventRollsBackTripAndQueue() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val repo = tripRepository(db)
+            val tripId = repo.saveTrip(0, "Original", "", "", listOf(place("old")))
+            val events = db.interactionEventDao()
+            val originalEvents = events.pending(10)
+            db.openHelper.writableDatabase.execSQL("""
+                CREATE TRIGGER reject_interaction BEFORE INSERT ON interaction_event
+                WHEN NEW.placeId = 'broken' BEGIN SELECT RAISE(ABORT, 'test failure'); END
+            """.trimIndent())
+
+            val result = runCatching {
+                repo.saveTrip(tripId, "Changed", "", "", listOf(place("new"), place("broken")))
+            }
+            assertTrue(result.isFailure)
+            assertEquals("Original", repo.getTripForUI(tripId)!!.title)
+            assertEquals(listOf("old"), repo.getTripForUI(tripId)!!.places.map { it.id })
+            assertEquals(originalEvents, events.pending(10))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun migrationPreservesVersionTwoData() = runBlocking {
         val name = "migration-${UUID.randomUUID()}.db"
         val helper = FrameworkSQLiteOpenHelperFactory().create(
@@ -100,7 +156,7 @@ class PersistenceTest {
         val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
             .addMigrations(MIGRATION_2_3, MIGRATION_3_4).build()
         try {
-            val repo = TripRepository(db, db.tripDao(), db.placeDao())
+            val repo = tripRepository(db)
             assertEquals("Saved", repo.getTripForUI(1)!!.title)
             assertEquals(listOf("a", "b"), repo.getTripForUI(1)!!.places.map { it.id })
             assertTrue(db.interactionEventDao().pending(10).isEmpty())
