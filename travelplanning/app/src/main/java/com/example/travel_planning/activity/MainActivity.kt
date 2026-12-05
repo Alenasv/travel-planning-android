@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
                                 onOpenCategory = { category ->
                                     if (controller.currentBackStackEntry?.id == entry.id) {
                                         controller.openPlacePicker(category = category)
+                                        viewModel.recordCategoryOpened(category)
                                     }
                                 },
                                 onEditTrip = { tripId ->

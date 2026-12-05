@@ -4,7 +4,9 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.travel_planning.BuildConfig
 import com.example.travel_planning.network.Api
+import com.example.travel_planning.repository.InteractionQueue
 import com.example.travel_planning.utils.Place
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +21,7 @@ import javax.inject.Inject
 @HiltViewModel
 class AddPlaceViewModel @Inject constructor(
     private val api: Api,
+    private val interactions: InteractionQueue,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
@@ -87,8 +90,16 @@ class AddPlaceViewModel @Inject constructor(
     }
 
     fun selectCategory(category: String) {
+        if (_selectedCategory.value == category) return
         _selectedCategory.value = category
-        if (navigationCatalog != null) savedState["pickerCategory"] = category
+        if (navigationCatalog == null) return
+        savedState["pickerCategory"] = category
+        if (!BuildConfig.DEBUG || category == "Все" || category.isBlank()) return
+
+        val recordedCategories = savedState.get<ArrayList<String>>("recordedPickerCategories").orEmpty()
+        if (category in recordedCategories) return
+        savedState["recordedPickerCategories"] = ArrayList(recordedCategories + category)
+        viewModelScope.launch { interactions.recordCategoryFiltered(category) }
     }
 
     fun changeSearchQuery(query: TextFieldValue) {

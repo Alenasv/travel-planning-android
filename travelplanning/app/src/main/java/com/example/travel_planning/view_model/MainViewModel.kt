@@ -2,8 +2,10 @@ package com.example.travel_planning.view_model
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.travel_planning.BuildConfig
 import com.example.travel_planning.db.entities.TripEntity
 import com.example.travel_planning.repository.TripRepository
+import com.example.travel_planning.repository.InteractionQueue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +24,7 @@ import javax.inject.Inject
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val repository: TripRepository,
+    private val interactions: InteractionQueue,
     private val api: Api,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -40,6 +43,11 @@ class MainViewModel @Inject constructor(
     private val _isLoadingState = MutableStateFlow(_allPlaces.value.isEmpty())
     val isLoadingState: StateFlow<Boolean> = _isLoadingState
 
+    fun recordCategoryOpened(category: String) {
+        if (BuildConfig.DEBUG && category.isNotBlank()) {
+            viewModelScope.launch { interactions.recordCategoryOpened(category) }
+        }
+    }
 
     fun loadInitialData() {
         viewModelScope.launch {
