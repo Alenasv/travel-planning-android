@@ -7,8 +7,11 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.travel_planning.db.AppDatabase
 import com.example.travel_planning.db.MIGRATION_2_3
+import com.example.travel_planning.db.MIGRATION_3_4
 import com.example.travel_planning.db.entities.PlaceEntity
 import com.example.travel_planning.repository.DraftStore
+import com.example.travel_planning.repository.InstallationIdStore
+import com.example.travel_planning.repository.InteractionQueue
 import com.example.travel_planning.repository.TripDraft
 import com.example.travel_planning.repository.TripRepository
 import com.example.travel_planning.ui.Trip
@@ -95,11 +98,42 @@ class PersistenceTest {
         helper.writableDatabase
         helper.close()
         val db = Room.databaseBuilder(context, AppDatabase::class.java, name)
-            .addMigrations(MIGRATION_2_3).build()
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4).build()
         try {
             val repo = TripRepository(db, db.tripDao(), db.placeDao())
             assertEquals("Saved", repo.getTripForUI(1)!!.title)
             assertEquals(listOf("a", "b"), repo.getTripForUI(1)!!.places.map { it.id })
+            assertTrue(db.interactionEventDao().pending(10).isEmpty())
+        } finally {
+            db.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun interactionQueueSurvivesReopeningDatabase() = runBlocking {
+        val name = "interaction-${UUID.randomUUID()}.db"
+        var db = Room.databaseBuilder(context, AppDatabase::class.java, name).build()
+        try {
+            InteractionQueue(db.interactionEventDao(), InstallationIdStore(context))
+                .enqueue("category_opened", "Музеи")
+            db.close()
+            db = Room.databaseBuilder(context, AppDatabase::class.java, name).build()
+            val dao = db.interactionEventDao()
+            InteractionQueue(dao, InstallationIdStore(context))
+                .enqueue("place_added", "Музеи", "museum-1")
+
+            val events = dao.pending(10)
+            assertEquals(2, events.size)
+            assertEquals(2, events.map { UUID.fromString(it.id) }.distinct().size)
+            assertEquals(1, events.map { UUID.fromString(it.installationId) }.distinct().size)
+            assertTrue(events.all { it.occurredAt > 0 })
+            assertNull(events.single { it.type == "category_opened" }.placeId)
+            val addedPlace = events.single { it.type == "place_added" }
+            assertEquals("museum-1", addedPlace.placeId)
+
+            dao.deleteByIds(listOf(addedPlace.id))
+            assertEquals("category_opened", dao.pending(10).single().type)
         } finally {
             db.close()
             context.deleteDatabase(name)

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import com.example.travel_planning.db.AppDatabase
 import com.example.travel_planning.db.MIGRATION_2_3
+import com.example.travel_planning.db.MIGRATION_3_4
+import com.example.travel_planning.db.dao.InteractionEventDao
 import com.example.travel_planning.db.dao.PlaceDao
 import com.example.travel_planning.db.dao.TripDao
 import dagger.Module
@@ -21,7 +23,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "TravelPlanning.db")
-            .addMigrations(MIGRATION_2_3)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
             .build()
 
     @Provides
@@ -29,4 +31,7 @@ object DatabaseModule {
 
     @Provides
     fun providePlaceDao(db: AppDatabase): PlaceDao = db.placeDao()
+
+    @Provides
+    fun provideInteractionEventDao(db: AppDatabase): InteractionEventDao = db.interactionEventDao()
 }

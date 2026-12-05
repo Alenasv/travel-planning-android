@@ -15,3 +15,19 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         """.trimIndent())
     }
 }
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE interaction_event (
+                id TEXT NOT NULL PRIMARY KEY,
+                installationId TEXT NOT NULL,
+                type TEXT NOT NULL,
+                category TEXT NOT NULL,
+                placeId TEXT,
+                occurredAt INTEGER NOT NULL
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX index_interaction_event_occurredAt ON interaction_event (occurredAt)")
+    }
+}
