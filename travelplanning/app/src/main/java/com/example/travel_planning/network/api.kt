@@ -12,6 +12,9 @@ import retrofit2.http.POST
 
 interface Api {
 
+    @POST("interaction-events/batch")
+    suspend fun sendInteractions(@Body batch: InteractionBatch): Response<InteractionBatchResponse>
+
     @GET("places")
     suspend fun getPlaces(): Response<ResponseBody>
 

@@ -28,7 +28,13 @@ object NetworkModule {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
-            .addInterceptor(logging)
+            .addInterceptor { chain ->
+                if (chain.request().url.encodedPath.endsWith("/interaction-events/batch")) {
+                    chain.proceed(chain.request())
+                } else {
+                    logging.intercept(chain)
+                }
+            }
             .build()
     }
 
