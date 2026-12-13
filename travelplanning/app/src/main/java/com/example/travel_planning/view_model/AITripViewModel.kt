@@ -8,15 +8,20 @@ import com.example.travel_planning.ui.Trip
 import com.example.travel_planning.utils.Place
 import com.example.travel_planning.utils.loadJsonListFromInternal
 import android.content.Context
+import com.example.travel_planning.BuildConfig
+import com.example.travel_planning.repository.InstallationIdStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.lifecycle.viewModelScope
 import com.example.travel_planning.network.model.RecommendRequest
 import com.example.travel_planning.utils.ClusterDto
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import javax.inject.Inject
 
 sealed interface AITripUiState {
@@ -29,6 +34,7 @@ sealed interface AITripUiState {
 class AITripViewModel @Inject constructor(
     private val api: Api,
     private val drafts: DraftStore,
+    private val installationIds: InstallationIdStore,
     private val savedState: SavedStateHandle,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -75,7 +81,8 @@ class AITripViewModel @Inject constructor(
                     RecommendRequest(
                         user_preferences = selectedTags,
                         top_k = topK,
-                        start_metro = selectedMetro?.takeIf { it.isNotBlank() }
+                        start_metro = selectedMetro?.takeIf { it.isNotBlank() },
+                        installation_id = recommendationInstallationId()
                     )
                 )
                 if (response.places.isEmpty()) {
@@ -105,6 +112,19 @@ class AITripViewModel @Inject constructor(
                 }
             } finally {
                 _isGenerating.value = false
+            }
+        }
+    }
+
+    private suspend fun recommendationInstallationId(): String? {
+        if (!BuildConfig.DEBUG) return null
+        return withContext(Dispatchers.IO) {
+            try {
+                installationIds.getOrCreate()
+            } catch (_: IOException) {
+                null
+            } catch (_: SecurityException) {
+                null
             }
         }
     }

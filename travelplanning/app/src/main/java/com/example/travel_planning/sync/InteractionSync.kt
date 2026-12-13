@@ -23,9 +23,11 @@ class InteractionSync internal constructor(
         repeat(8) {
             val batch = events.pending(limit)
             if (batch.isEmpty()) return false
+            Log.d("InteractionSync", "Sending interaction batch of ${batch.size}")
             val response = try {
                 send(InteractionBatch(batch.map(::InteractionPayload)))
-            } catch (_: IOException) {
+            } catch (error: IOException) {
+                Log.w("InteractionSync", "Network error; will retry: ${error.javaClass.simpleName}")
                 return true
             } catch (error: JsonParseException) {
                 Log.w("InteractionSync", "Invalid response for interaction batch", error)
@@ -34,6 +36,7 @@ class InteractionSync internal constructor(
 
             val status = response.code()
             response.errorBody()?.close()
+            Log.d("InteractionSync", "Interaction batch HTTP $status")
             if (status == 413 && batch.size > 1) {
                 limit = batch.size / 2
                 return@repeat
@@ -59,6 +62,7 @@ class InteractionSync internal constructor(
                 return false
             }
             events.deleteByIds(terminalIds)
+            Log.d("InteractionSync", "Removed ${terminalIds.size} completed interaction events")
             if (terminalIds.size < batch.size) return true
         }
         return events.hasPending()

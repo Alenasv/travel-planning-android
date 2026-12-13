@@ -29,7 +29,8 @@ object NetworkModule {
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
             .addInterceptor { chain ->
-                if (chain.request().url.encodedPath.endsWith("/interaction-events/batch")) {
+                val path = chain.request().url.encodedPath
+                if (path.endsWith("/interaction-events/batch") || path.endsWith("/recommend")) {
                     chain.proceed(chain.request())
                 } else {
                     logging.intercept(chain)
