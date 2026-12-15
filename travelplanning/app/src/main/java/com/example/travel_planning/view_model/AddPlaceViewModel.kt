@@ -4,7 +4,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.travel_planning.BuildConfig
 import com.example.travel_planning.repository.InteractionQueue
 import com.example.travel_planning.repository.PlaceCatalog
 import com.example.travel_planning.utils.Place
@@ -94,7 +93,7 @@ class AddPlaceViewModel @Inject constructor(
         _selectedCategory.value = category
         if (!navigationInitialized) return
         savedState["pickerCategory"] = category
-        if (!BuildConfig.DEBUG || category == "Все" || category.isBlank()) return
+        if (category == "Все" || category.isBlank()) return
 
         val recordedCategories = savedState.get<ArrayList<String>>("recordedPickerCategories").orEmpty()
         if (category in recordedCategories) return

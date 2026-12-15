@@ -9,7 +9,6 @@ import com.example.travel_planning.utils.Place
 import com.example.travel_planning.utils.loadJsonListFromInternal
 import android.content.Context
 import android.util.Log
-import com.example.travel_planning.BuildConfig
 import com.example.travel_planning.repository.InstallationIdStore
 import com.example.travel_planning.repository.InterestPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -105,11 +104,7 @@ class AITripViewModel @Inject constructor(
                 }
                 val id = drafts.newId()
                 drafts.write(id, TripDraft(Trip(id = 0, title = "", date = "", notes = "", places = places),
-                    recommendedCategoriesByPlaceId = if (BuildConfig.DEBUG) {
-                        places.associate { it.id to it.category }
-                    } else {
-                        null
-                    }))
+                    recommendedCategoriesByPlaceId = places.associate { it.id to it.category }))
                 savedState["pendingDraft"] = id
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -129,9 +124,8 @@ class AITripViewModel @Inject constructor(
         }
     }
 
-    private suspend fun recommendationInstallationId(): String? {
-        if (!BuildConfig.DEBUG) return null
-        return withContext(Dispatchers.IO) {
+    private suspend fun recommendationInstallationId(): String? =
+        withContext(Dispatchers.IO) {
             try {
                 installationIds.getOrCreate()
             } catch (_: IOException) {
@@ -140,5 +134,4 @@ class AITripViewModel @Inject constructor(
                 null
             }
         }
-    }
 }

@@ -2,7 +2,6 @@ package com.example.travel_planning.view_model
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.travel_planning.BuildConfig
 import com.example.travel_planning.db.entities.TripEntity
 import com.example.travel_planning.repository.TripRepository
 import com.example.travel_planning.repository.InteractionQueue
@@ -67,7 +66,7 @@ class MainViewModel @Inject constructor(
     fun refreshCatalog() = catalog.refresh()
 
     fun recordCategoryOpened(category: String) {
-        if (BuildConfig.DEBUG && category.isNotBlank()) {
+        if (category.isNotBlank()) {
             viewModelScope.launch { interactions.recordCategoryOpened(category) }
         }
     }

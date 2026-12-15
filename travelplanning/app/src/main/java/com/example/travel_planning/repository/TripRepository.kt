@@ -2,7 +2,6 @@ package com.example.travel_planning.repository
 
 import com.example.travel_planning.db.AppDatabase
 import androidx.room.withTransaction
-import com.example.travel_planning.BuildConfig
 import com.example.travel_planning.db.dao.PlaceDao
 import com.example.travel_planning.db.dao.TripDao
 import com.example.travel_planning.db.entities.*
@@ -59,7 +58,7 @@ class TripRepository @Inject constructor(
         recommendedCategoriesByPlaceId: Map<String, String> = emptyMap()
     ): Long =
         database.withTransaction {
-            val previousPlaces = if (BuildConfig.DEBUG && id != 0L) {
+            val previousPlaces = if (id != 0L) {
                 tripDao.getOrderedPlaces(id).associateBy { it.place_id }
             } else {
                 emptyMap()
@@ -70,20 +69,18 @@ class TripRepository @Inject constructor(
                     id
                 }
             replaceTripPlaces(tripId, places)
-            if (BuildConfig.DEBUG) {
-                places.distinctBy { it.place_id }.forEach { place ->
-                    if (place.place_id !in previousPlaces) {
-                        interactions.enqueue("place_added", place.category, place.place_id)
-                    }
+            places.distinctBy { it.place_id }.forEach { place ->
+                if (place.place_id !in previousPlaces) {
+                    interactions.enqueue("place_added", place.category, place.place_id)
                 }
-                if (previousPlaces.isNotEmpty() || (id == 0L && recommendedCategoriesByPlaceId.isNotEmpty())) {
-                    val savedPlaceIds = tripDao.getOrderedPlaces(tripId).map { it.place_id }.toSet()
-                    recordRemovedPlaces(previousPlaces.values.filter { it.place_id !in savedPlaceIds })
-                    if (id == 0L) {
-                        recommendedCategoriesByPlaceId.forEach { (placeId, category) ->
-                            if (placeId !in savedPlaceIds) {
-                                interactions.enqueue("recommendation_excluded", category, placeId)
-                            }
+            }
+            if (previousPlaces.isNotEmpty() || (id == 0L && recommendedCategoriesByPlaceId.isNotEmpty())) {
+                val savedPlaceIds = tripDao.getOrderedPlaces(tripId).map { it.place_id }.toSet()
+                recordRemovedPlaces(previousPlaces.values.filter { it.place_id !in savedPlaceIds })
+                if (id == 0L) {
+                    recommendedCategoriesByPlaceId.forEach { (placeId, category) ->
+                        if (placeId !in savedPlaceIds) {
+                            interactions.enqueue("recommendation_excluded", category, placeId)
                         }
                     }
                 }
@@ -104,7 +101,7 @@ class TripRepository @Inject constructor(
         tripDao.getTripWithPlaces(tripId)?.let {
             tripDao.deleteAllCrossRefs(tripId)
             tripDao.deleteTrip(it.trip)
-            if (BuildConfig.DEBUG) recordRemovedPlaces(it.places)
+            recordRemovedPlaces(it.places)
         }
     }
 

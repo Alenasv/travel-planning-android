@@ -10,7 +10,6 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.await
-import com.example.travel_planning.BuildConfig
 import com.example.travel_planning.db.dao.InteractionEventDao
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -30,7 +29,6 @@ class InteractionSyncScheduler @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun start() {
-        if (!BuildConfig.DEBUG) return
         scope.launch {
             events.newestUploadableEventId(uploadableInteractionTypes)
                 .distinctUntilChanged().filterNotNull().collect { schedule() }
