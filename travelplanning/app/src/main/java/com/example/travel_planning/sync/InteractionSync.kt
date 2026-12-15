@@ -13,7 +13,7 @@ import java.io.IOException
 import javax.inject.Inject
 
 internal val uploadableInteractionTypes = buildList {
-    addAll(listOf("category_opened", "category_filtered", "place_added"))
+    addAll(listOf("category_opened", "category_filtered", "place_added", "recommendation_excluded"))
     if (BuildConfig.UPLOAD_PLACE_REMOVED) add("place_removed")
 }
 

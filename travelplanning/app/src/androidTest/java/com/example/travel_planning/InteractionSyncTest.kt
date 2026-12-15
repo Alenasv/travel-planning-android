@@ -116,18 +116,24 @@ class InteractionSyncTest {
         try {
             val dao = db.interactionEventDao()
             repeat(101) { index ->
-                dao.insert(event("excluded-$index").copy(type = "recommendation_excluded", occurredAt = 0))
+                dao.insert(event("unsupported-$index").copy(type = "unsupported_event", occurredAt = 0))
             }
-            dao.insert(event("supported"))
+            val excluded = event("excluded").copy(type = "recommendation_excluded", placeId = "museum-1")
+            dao.insert(excluded)
             var requests = 0
             val sync = InteractionSync(dao) { batch ->
                 requests++
-                assertEquals(listOf("supported"), batch.events.map { it.id })
-                Response.success(InteractionBatchResponse(listOf("supported"), emptyList()))
+                val payload = batch.events.single()
+                assertEquals(excluded.id, payload.id)
+                assertEquals(excluded.type, payload.type)
+                assertEquals(excluded.placeId, payload.placeId)
+                assertEquals(excluded.occurredAt, payload.occurredAt)
+                Response.success(InteractionBatchResponse(listOf(excluded.id), emptyList()))
             }
             assertFalse(sync.needsRetry())
             assertEquals(1, requests)
             assertEquals(101, dao.pending(200).size)
+            assertTrue(dao.pending(200).none { it.id == excluded.id })
         } finally {
             db.close()
         }
