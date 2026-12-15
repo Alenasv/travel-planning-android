@@ -22,6 +22,10 @@ android {
     compileSdk = 36
 
     defaultConfig {
+        val uploadPlaceRemoved = providers.environmentVariable("TRAVEL_UPLOAD_PLACE_REMOVED")
+            .orElse(providers.gradleProperty("TRAVEL_UPLOAD_PLACE_REMOVED"))
+            .orElse("false").get().toBooleanStrict()
+        buildConfigField("boolean", "UPLOAD_PLACE_REMOVED", uploadPlaceRemoved.toString())
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         applicationId = "com.example.travel_planning"
         minSdk = 24
@@ -67,6 +71,10 @@ android {
 }
 kapt {
     correctErrorTypes = true
+}
+
+tasks.matching { it.name == "prepareKotlinIdeaImport" }.configureEach {
+    dependsOn("generateDebugAndroidTestBuildConfig")
 }
 
 dependencies {

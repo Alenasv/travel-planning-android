@@ -21,11 +21,13 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -267,16 +269,18 @@ fun TripEditScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         trip.places.forEach { place ->
-                            PlaceListItem(
-                                place = place,
-                                onRemoveClick = {
-                                    onRemovePlaceClick(place.id)
-                                },
-                                onPlaceClick = { clickedPlace ->
-                                    onPlaceClick(clickedPlace)
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            key(trip.id, place.id) {
+                                PlaceListItem(
+                                    place = place,
+                                    onRemoveClick = {
+                                        onRemovePlaceClick(place.id)
+                                    },
+                                    onPlaceClick = { clickedPlace ->
+                                        onPlaceClick(clickedPlace)
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                     }
                 } else {
@@ -340,6 +344,11 @@ fun PlaceListItem(
     onPlaceClick: (Place) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val workTime = place.work_time ?: "—"
+    val previewLines = 2
+    var expanded by rememberSaveable(workTime) { mutableStateOf(false) }
+    var canExpand by remember(workTime) { mutableStateOf(false) }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -357,7 +366,7 @@ fun PlaceListItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(
@@ -375,10 +384,20 @@ fun PlaceListItem(
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                 )
                 Text(
-                    text = place.work_time ?: "—",
+                    text = workTime,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    maxLines = if (expanded) Int.MAX_VALUE else previewLines,
+                    overflow = TextOverflow.Ellipsis,
+                    onTextLayout = { layout ->
+                        canExpand = layout.hasVisualOverflow || layout.lineCount > previewLines
+                    }
                 )
+                if (canExpand) {
+                    TextButton(onClick = { expanded = !expanded }) {
+                        Text(if (expanded) "Свернуть" else "Показать весь график")
+                    }
+                }
             }
 
             IconButton(

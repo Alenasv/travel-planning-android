@@ -25,7 +25,6 @@ import com.example.travel_planning.repository.DraftStore
 import com.example.travel_planning.ui.PlaceDetailRoute
 import com.example.travel_planning.ui.PlacePickerRoute
 import com.example.travel_planning.ui.TripEditorMode
-import com.example.travel_planning.utils.loadJsonListFromInternal
 import com.example.travel_planning.viewmodel.AddPlaceViewModel
 import com.example.travel_planning.viewmodel.PlaceDetailViewModel
 import kotlinx.coroutines.Dispatchers
@@ -77,20 +76,17 @@ internal fun NavGraphBuilder.placeDestinations(
         val draftId = state.get<String>(DRAFT_ID)
         val initialIds = state.get<ArrayList<String>>(INITIAL_IDS).orEmpty()
 
-        val places by produceState(viewModel.navigationCatalog, entry) {
-            if (value == null) {
-                val catalog = withContext(Dispatchers.IO) {
-                    val cachedPlaces = loadJsonListFromInternal(context, "places.json")
-                    val draftPlaces = draftId?.let(drafts::read)?.trip?.places.orEmpty()
-                    (cachedPlaces + draftPlaces).distinctBy { it.id }
+        val ready by produceState(viewModel.navigationInitialized, entry) {
+            if (!value) {
+                val draftPlaces = withContext(Dispatchers.IO) {
+                    draftId?.let(drafts::read)?.trip?.places.orEmpty()
                 }
-                viewModel.initNavigationPicker(catalog, initialIds, category)
-                value = viewModel.navigationCatalog
+                viewModel.initNavigationPicker(draftPlaces, initialIds, category)
+                value = true
             }
         }
 
-        val catalog = places
-        if (catalog == null) {
+        if (!ready) {
             PlaceNavigationLoading()
         } else {
             ObservePlaceResult<Bundle>(entry, PLACE_SELECTION) { result ->
@@ -104,7 +100,6 @@ internal fun NavGraphBuilder.placeDestinations(
 
             PlacePickerRoute(
                 viewModel = viewModel,
-                allPlaces = catalog,
                 onBack = {
                     if (controller.isCurrent(entry)) {
                         if (category == null) returnSelection(initialIds) else controller.popBackStack()

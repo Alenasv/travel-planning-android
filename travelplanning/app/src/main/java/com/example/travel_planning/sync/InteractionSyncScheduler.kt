@@ -32,7 +32,8 @@ class InteractionSyncScheduler @Inject constructor(
     fun start() {
         if (!BuildConfig.DEBUG) return
         scope.launch {
-            events.newestEventId().distinctUntilChanged().filterNotNull().collect { schedule() }
+            events.newestUploadableEventId(uploadableInteractionTypes)
+                .distinctUntilChanged().filterNotNull().collect { schedule() }
         }
     }
 

@@ -55,8 +55,9 @@ internal fun TripEditorRoute(
         TripEditScreen(
             trip = trip,
             isCreateMode = mode != TripEditorMode.Edit,
-            defaultTitle = if (manualCreate || fromCategory) defaultTitle else "",
-            showGeneratedTitle = fromCategory || (manualCreate && hasReturnedFromChild),
+            defaultTitle = defaultTitle,
+            showGeneratedTitle = fromCategory || mode == TripEditorMode.Ai ||
+                (manualCreate && hasReturnedFromChild),
             onTitleChange = { viewModel.updateTripTitle(it) },
             onDateChange = { viewModel.updateTripDate(it) },
             onNotesChange = { viewModel.updateTripNotes(it) },

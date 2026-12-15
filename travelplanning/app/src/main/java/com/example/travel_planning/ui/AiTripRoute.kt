@@ -25,6 +25,7 @@ internal fun AiTripRoute(viewModel: AITripViewModel, onBack: () -> Unit, onDraft
         uiState = uiState,
         isGenerating = isGenerating,
         generationError = generationError,
+        initialInterests = viewModel.initialInterests,
         onRetry = viewModel::loadClusters,
         onBack = onBack,
         onGenerate = viewModel::generateRoute

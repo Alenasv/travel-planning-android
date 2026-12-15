@@ -113,7 +113,8 @@ fun MainScreen(
     onEditTripClick: (Long) -> Unit,
     onShareTripClick: (Long) -> Unit,
     onDeleteTrips: (List<Long>) -> Unit,
-    onSelectionResetCallback: ((() -> Unit) -> Unit)? = null
+    onSelectionResetCallback: ((() -> Unit) -> Unit)? = null,
+    onRetryCatalog: () -> Unit = {}
 ) {
     var isSelectionMode by remember { mutableStateOf(false) }
     val selectedTrips = remember { mutableStateListOf<Long>() }
@@ -147,16 +148,13 @@ fun MainScreen(
     val galleryItems = remember(allPlaces) {
         allPlaces
             .groupBy { it.category }
-            .mapNotNull { (category, placesInCategory) ->
-                placesInCategory
-                    .getOrNull(0)
-                    ?.image_filename
-                    ?.let { image ->
-                        GalleryItem(
-                            category = category,
-                            imagePath = image.removePrefix("/")
-                        )
-                    }
+            .map { (category, placesInCategory) ->
+                GalleryItem(
+                    category = category,
+                    imagePath = placesInCategory.firstNotNullOfOrNull { place ->
+                        place.image_filename?.takeIf { it.isNotBlank() }
+                    }.orEmpty()
+                )
             }
     }
 
@@ -229,6 +227,8 @@ fun MainScreen(
                             }
                         }
                     }
+                } else {
+                    item { CatalogStatus(isLoadingState, onRetryCatalog) }
                 }
 
                 item {
@@ -291,37 +291,12 @@ fun MainScreen(
 @Composable
 fun GalleryCard(item: GalleryItem, onClick: () -> Unit) {
     val context = LocalContext.current
-    val safePath = item.imagePath.trim().removePrefix("/").let {
-        if (it.startsWith("data/")) it.removePrefix("data/") else it
-    }
-    val localFile = File(context.filesDir, safePath)
-
-    var imageFile by remember { mutableStateOf<File?>(null) }
-    var isLoading by remember { mutableStateOf(true) }
+    var imageFile by remember(item.imagePath) { mutableStateOf<File?>(null) }
+    var isLoading by remember(item.imagePath) { mutableStateOf(item.imagePath.isNotBlank()) }
 
     LaunchedEffect(item.imagePath) {
-        isLoading = true
-        try {
-            if (localFile.exists()) {
-                imageFile = localFile
-            }
-            val downloaded = downloadImage(context, safePath)
-
-            if (downloaded != null && downloaded.exists()) {
-                imageFile = downloaded
-            } else {
-                if (!localFile.exists()) {
-                    imageFile = null
-                }
-            }
-
-        } catch (e: Exception) {
-            e.printStackTrace()
-
-            imageFile = if (localFile.exists()) localFile else null
-        } finally {
-            isLoading = false
-        }
+        imageFile = item.imagePath.takeIf { it.isNotBlank() }?.let { downloadImage(context, it) }
+        isLoading = false
     }
 
     Card(
@@ -340,20 +315,12 @@ fun GalleryCard(item: GalleryItem, onClick: () -> Unit) {
                 ) {
                     CircularProgressIndicator()
                 }
-                imageFile != null -> AsyncImage(
-                    model = imageFile,
+                else -> AsyncImage(
+                    model = imageFile ?: android.R.drawable.ic_menu_gallery,
                     contentDescription = item.category,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
                 )
-                else -> Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Gray.copy(alpha = 0.3f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("Нет изображения", color = Color.White)
-                }
             }
 
             Box(

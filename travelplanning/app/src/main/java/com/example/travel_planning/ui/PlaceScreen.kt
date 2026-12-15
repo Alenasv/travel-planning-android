@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import com.example.travel_planning.R
 import com.example.travel_planning.network.downloadImage
+import com.example.travel_planning.ui.CatalogStatus
 import com.example.travel_planning.utils.Place
 import java.io.File
 
@@ -68,7 +69,10 @@ fun AddToRouteScreen(
     onTogglePlace: (String, Boolean) -> Unit,
     selectedCategory: String,
     onCategorySelected: (String) -> Unit,
-    onAIClick: () -> Unit
+    onAIClick: () -> Unit,
+    isCatalogAvailable: Boolean = true,
+    isCatalogLoading: Boolean = false,
+    onRetryCatalog: () -> Unit = {}
 )
  {
 
@@ -224,7 +228,18 @@ fun AddToRouteScreen(
                     }
                 }
 
-                if (filteredPlaces.isEmpty()) {
+                if (!isCatalogAvailable && places.isNotEmpty()) {
+                    CatalogStatus(isCatalogLoading, onRetryCatalog)
+                }
+
+                if (!isCatalogAvailable && places.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CatalogStatus(isCatalogLoading, onRetryCatalog)
+                    }
+                } else if (filteredPlaces.isEmpty()) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -426,7 +441,7 @@ fun AIPreferenceCard(
             ) {
 
                 TypewriterText(
-                    text = if (isOnline) " AI создаст маршрут" else "AI недоступен",
+                    text = " AI создаст маршрут",
                     isActive = isOnline
                 )
 
@@ -436,7 +451,7 @@ fun AIPreferenceCard(
                     text = if (isOnline)
                         "Нажми и получи маршрут"
                     else
-                        "Нет интернета",
+                        "Для ИИ нужен интернет",
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)

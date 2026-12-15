@@ -1,6 +1,7 @@
 ﻿package com.example.travel_planning.sync
 
 import android.util.Log
+import com.example.travel_planning.BuildConfig
 import com.example.travel_planning.db.dao.InteractionEventDao
 import com.example.travel_planning.network.Api
 import com.example.travel_planning.network.InteractionBatch
@@ -11,17 +12,23 @@ import retrofit2.Response
 import java.io.IOException
 import javax.inject.Inject
 
+internal val uploadableInteractionTypes = buildList {
+    addAll(listOf("category_opened", "category_filtered", "place_added"))
+    if (BuildConfig.UPLOAD_PLACE_REMOVED) add("place_removed")
+}
+
 class InteractionSync internal constructor(
     private val events: InteractionEventDao,
+    private val uploadTypes: List<String> = uploadableInteractionTypes,
     private val send: suspend (InteractionBatch) -> Response<InteractionBatchResponse>
 ) {
     @Inject
-    constructor(events: InteractionEventDao, api: Api) : this(events, api::sendInteractions)
+    constructor(events: InteractionEventDao, api: Api) : this(events, send = api::sendInteractions)
 
     suspend fun needsRetry(): Boolean {
         var limit = 100
         repeat(8) {
-            val batch = events.pending(limit)
+            val batch = events.pendingForUpload(uploadTypes, limit)
             if (batch.isEmpty()) return false
             Log.d("InteractionSync", "Sending interaction batch of ${batch.size}")
             val response = try {
@@ -65,6 +72,6 @@ class InteractionSync internal constructor(
             Log.d("InteractionSync", "Removed ${terminalIds.size} completed interaction events")
             if (terminalIds.size < batch.size) return true
         }
-        return events.hasPending()
+        return events.hasPendingForUpload(uploadTypes)
     }
 }

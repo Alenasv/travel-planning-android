@@ -8,8 +8,10 @@ import com.example.travel_planning.ui.Trip
 import com.example.travel_planning.utils.Place
 import com.example.travel_planning.utils.loadJsonListFromInternal
 import android.content.Context
+import android.util.Log
 import com.example.travel_planning.BuildConfig
 import com.example.travel_planning.repository.InstallationIdStore
+import com.example.travel_planning.repository.InterestPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.lifecycle.viewModelScope
 import com.example.travel_planning.network.model.RecommendRequest
@@ -35,9 +37,11 @@ class AITripViewModel @Inject constructor(
     private val api: Api,
     private val drafts: DraftStore,
     private val installationIds: InstallationIdStore,
+    interestPreferences: InterestPreferences,
     private val savedState: SavedStateHandle,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
+    val initialInterests = interestPreferences.selectedInterests()
 
     private val _uiState = MutableStateFlow<AITripUiState>(AITripUiState.Loading)
     val uiState: StateFlow<AITripUiState> = _uiState.asStateFlow()
@@ -64,8 +68,13 @@ class AITripViewModel @Inject constructor(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
-                _uiState.value = AITripUiState.Error("Не удалось загрузить интересы. Проверьте подключение и повторите попытку.")
+                Log.w("AITrip", "GET /clusters failed", e)
+                val message = when (e) {
+                    is retrofit2.HttpException -> "Не удалось загрузить интересы. Сервер ответил HTTP ${e.code()}."
+                    is IOException -> "Не удалось связаться с сервером ИИ. Сохранённые данные доступны офлайн."
+                    else -> "Не удалось прочитать список интересов из ответа сервера."
+                }
+                _uiState.value = AITripUiState.Error(message)
             }
         }
     }
@@ -96,7 +105,11 @@ class AITripViewModel @Inject constructor(
                 }
                 val id = drafts.newId()
                 drafts.write(id, TripDraft(Trip(id = 0, title = "", date = "", notes = "", places = places),
-                    defaultTitle = "Новая поездка"))
+                    recommendedCategoriesByPlaceId = if (BuildConfig.DEBUG) {
+                        places.associate { it.id to it.category }
+                    } else {
+                        null
+                    }))
                 savedState["pendingDraft"] = id
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

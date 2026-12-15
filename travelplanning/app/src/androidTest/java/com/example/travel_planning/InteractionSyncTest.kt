@@ -59,6 +59,37 @@ class InteractionSyncTest {
     }
 
     @Test
+    fun removalWaitsForServerSupportAndRetriesWithOriginalPayload() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val dao = db.interactionEventDao()
+            repeat(101) { index ->
+                dao.insert(event("removed-$index").copy(type = "place_removed", placeId = "museum-$index"))
+            }
+            dao.insert(event("supported").copy(occurredAt = Long.MAX_VALUE))
+            assertFalse(InteractionSync(dao, listOf("category_opened")) { batch ->
+                assertEquals(listOf("supported"), batch.events.map { it.id })
+                Response.success(InteractionBatchResponse(listOf("supported"), emptyList()))
+            }.needsRetry())
+            assertEquals(101, dao.pending(200).size)
+
+            val sent = mutableListOf<InteractionBatch>()
+            val sync = InteractionSync(dao, listOf("place_removed")) { batch ->
+                sent.add(batch)
+                if (sent.size == 1) throw IOException("Response lost")
+                Response.success(InteractionBatchResponse(batch.events.map { it.id }, emptyList()))
+            }
+            assertTrue(sync.needsRetry())
+            assertEquals(101, dao.pending(200).size)
+            assertFalse(sync.needsRetry())
+            assertEquals(sent[0], sent[1])
+            assertTrue(dao.pending(200).isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun reducesBatchSizeAfter413() = runBlocking {
         val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
         try {
@@ -73,7 +104,30 @@ class InteractionSyncTest {
             }
             assertFalse(sync.needsRetry())
             assertEquals(listOf(2, 1, 1), sizes)
-            assertFalse(dao.hasPending())
+            assertTrue(dao.pending(100).isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun unsupportedEventsDoNotFillUploadBatch() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val dao = db.interactionEventDao()
+            repeat(101) { index ->
+                dao.insert(event("excluded-$index").copy(type = "recommendation_excluded", occurredAt = 0))
+            }
+            dao.insert(event("supported"))
+            var requests = 0
+            val sync = InteractionSync(dao) { batch ->
+                requests++
+                assertEquals(listOf("supported"), batch.events.map { it.id })
+                Response.success(InteractionBatchResponse(listOf("supported"), emptyList()))
+            }
+            assertFalse(sync.needsRetry())
+            assertEquals(1, requests)
+            assertEquals(101, dao.pending(200).size)
         } finally {
             db.close()
         }

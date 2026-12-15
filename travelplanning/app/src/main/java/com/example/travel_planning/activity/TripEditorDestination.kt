@@ -77,7 +77,11 @@ internal fun NavHostController.TripEditorDestination(
                 viewModel.prepareDefaultTitle()
             }
             TripEditorMode.Edit -> viewModel.initEditMode(requireNotNull(tripId))
-            TripEditorMode.Create, TripEditorMode.Ai -> viewModel.initCreateMode()
+            TripEditorMode.Create -> viewModel.initCreateMode()
+            TripEditorMode.Ai -> {
+                viewModel.initCreateMode()
+                viewModel.prepareDefaultTitle()
+            }
         }
         value = true
     }

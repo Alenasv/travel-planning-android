@@ -81,10 +81,11 @@ fun AITripScreen(
     onBack: () -> Unit,
     onGenerate: (List<String>, String?, Int) -> Unit,
     generationError: String? = null,
-    onRetry: () -> Unit = {}
+    onRetry: () -> Unit = {},
+    initialInterests: List<String> = emptyList()
 ) {
     val context = LocalContext.current
-    var selectedInterests by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var selectedInterests by rememberSaveable { mutableStateOf(ArrayList(initialInterests)) }
 
     var metroSearchText by rememberSaveable { mutableStateOf("") }
     var selectedMetro by rememberSaveable { mutableStateOf<String?>(null) }
@@ -281,11 +282,13 @@ fun AITripScreen(
                     }
 
                     generationError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    val availableInterests = uiState.clusters.map { it.name }.toSet()
+                    val interestsForRequest = selectedInterests.filter { it in availableInterests }
                     AiMagicGenerateButton(
-                        enabled = selectedInterests.isNotEmpty() && !isGenerating,
+                        enabled = interestsForRequest.isNotEmpty() && !isGenerating,
                         onClick = {
                             val count = selectedCount ?: (3..10).random()
-                            onGenerate(selectedInterests.toList(), selectedMetro, count)
+                            onGenerate(interestsForRequest, selectedMetro, count)
                         }
                     )
                 }

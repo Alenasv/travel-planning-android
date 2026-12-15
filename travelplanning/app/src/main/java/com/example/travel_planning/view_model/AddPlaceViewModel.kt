@@ -5,8 +5,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.travel_planning.BuildConfig
-import com.example.travel_planning.network.Api
 import com.example.travel_planning.repository.InteractionQueue
+import com.example.travel_planning.repository.PlaceCatalog
 import com.example.travel_planning.utils.Place
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,8 +20,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class AddPlaceViewModel @Inject constructor(
-    private val api: Api,
     private val interactions: InteractionQueue,
+    private val catalog: PlaceCatalog,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
@@ -34,15 +34,20 @@ class AddPlaceViewModel @Inject constructor(
     private val _searchQuery = MutableStateFlow(TextFieldValue(""))
     val searchQuery: StateFlow<TextFieldValue> = _searchQuery.asStateFlow()
 
-    private val _isOnline = MutableStateFlow(true)
-    val isOnline: StateFlow<Boolean> = _isOnline.asStateFlow()
+    val isOnline: StateFlow<Boolean> = catalog.online
 
-    private val _allPlaces = MutableStateFlow<List<Place>>(emptyList())
-    internal var navigationCatalog: List<Place>? = null
+    private val draftPlaces = MutableStateFlow<List<Place>>(emptyList())
+    internal var navigationInitialized = false
         private set
+    val catalogState = catalog.state
+    val allPlaces = combine(catalogState, draftPlaces) { state, draft ->
+        (state.places + draft).distinctBy { it.id }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun refreshCatalog() = catalog.refresh()
 
     val filteredPlaces: StateFlow<List<Place>> = combine(
-        _allPlaces,
+        allPlaces,
         _selectedCategory,
         _searchQuery
     ) { places, category, query ->
@@ -57,19 +62,14 @@ class AddPlaceViewModel @Inject constructor(
         result
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    fun initPlaces(places: List<Place>) {
-        _allPlaces.value = places
-    }
-
     fun initNavigationPicker(places: List<Place>, initialIds: List<String>, initialCategory: String?) {
-        if (navigationCatalog != null) return
-        initPlaces(places)
+        if (navigationInitialized) return
+        draftPlaces.value = places
 
         val savedIds = savedState.get<ArrayList<String>>("pickerSelection")
         setInitialSelectedPlaces((savedIds ?: initialIds).toSet())
         setInitialCategory(savedState.get<String>("pickerCategory") ?: initialCategory ?: "Все")
-        navigationCatalog = places
-        checkConnection()
+        navigationInitialized = true
     }
 
     fun setInitialSelectedPlaces(ids: Set<String>) {
@@ -84,7 +84,7 @@ class AddPlaceViewModel @Inject constructor(
         _selectedPlaceIds.value =
             if (toggled) _selectedPlaceIds.value + placeId
             else _selectedPlaceIds.value - placeId
-        if (navigationCatalog != null) {
+        if (navigationInitialized) {
             savedState["pickerSelection"] = ArrayList(_selectedPlaceIds.value)
         }
     }
@@ -92,7 +92,7 @@ class AddPlaceViewModel @Inject constructor(
     fun selectCategory(category: String) {
         if (_selectedCategory.value == category) return
         _selectedCategory.value = category
-        if (navigationCatalog == null) return
+        if (!navigationInitialized) return
         savedState["pickerCategory"] = category
         if (!BuildConfig.DEBUG || category == "Все" || category.isBlank()) return
 
@@ -106,14 +106,4 @@ class AddPlaceViewModel @Inject constructor(
         _searchQuery.value = query
     }
 
-    fun checkConnection() {
-        viewModelScope.launch {
-            _isOnline.value = try {
-                api.ping()
-                true
-            } catch (e: Exception) {
-                false
-            }
-        }
-    }
 }

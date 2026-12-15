@@ -6,18 +6,19 @@ import com.example.travel_planning.BuildConfig
 import com.example.travel_planning.db.entities.TripEntity
 import com.example.travel_planning.repository.TripRepository
 import com.example.travel_planning.repository.InteractionQueue
+import com.example.travel_planning.repository.InterestPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import java.net.URLEncoder
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.example.travel_planning.network.Api
 import android.content.Context
-import android.util.Log
-import com.example.travel_planning.network.downloadPlacesJson
+import com.example.travel_planning.repository.PlaceCatalog
 import com.example.travel_planning.network.downloadMetroStationsJson
 import javax.inject.Inject
 
@@ -25,10 +26,34 @@ import javax.inject.Inject
 class MainViewModel @Inject constructor(
     private val repository: TripRepository,
     private val interactions: InteractionQueue,
+    private val interestPreferences: InterestPreferences,
     private val api: Api,
+    private val catalog: PlaceCatalog,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
+    private val _showInterestChoice = MutableStateFlow(!interestPreferences.isFirstChoiceComplete())
+    val showInterestChoice: StateFlow<Boolean> = _showInterestChoice
+    private val _availableInterests = MutableStateFlow<List<String>?>(null)
+    val availableInterests: StateFlow<List<String>?> = _availableInterests
+
+    fun loadInterestChoices() {
+        viewModelScope.launch {
+            _availableInterests.value = null
+            _availableInterests.value = try {
+                api.getClusters().clusters.map { it.name }.filter { it.isNotBlank() }.distinct()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+    }
+
+    fun completeInterestChoice(interests: List<String>) {
+        interestPreferences.completeFirstChoice(interests)
+        _showInterestChoice.value = false
+    }
 
     val trips: StateFlow<List<TripEntity>> =
         repository.getAllTrips()
@@ -37,11 +62,9 @@ class MainViewModel @Inject constructor(
                 started = SharingStarted.WhileSubscribed(5000),
                 initialValue = emptyList()
             )
-    private val _allPlaces = MutableStateFlow<List<com.example.travel_planning.utils.Place>>(emptyList())
-    val allPlaces: StateFlow<List<com.example.travel_planning.utils.Place>> = _allPlaces
+    val catalogState = catalog.state
 
-    private val _isLoadingState = MutableStateFlow(_allPlaces.value.isEmpty())
-    val isLoadingState: StateFlow<Boolean> = _isLoadingState
+    fun refreshCatalog() = catalog.refresh()
 
     fun recordCategoryOpened(category: String) {
         if (BuildConfig.DEBUG && category.isNotBlank()) {
@@ -51,36 +74,7 @@ class MainViewModel @Inject constructor(
 
     fun loadInitialData() {
         viewModelScope.launch {
-            _isLoadingState.value = true
-
-            try {
-                _allPlaces.value =
-                    com.example.travel_planning.utils
-                        .loadJsonListFromInternal(context, "places.json")
-
-                val success = downloadPlacesJson(api, context)
-
-                if (success) {
-                    _allPlaces.value =
-                        com.example.travel_planning.utils
-                            .loadJsonListFromInternal(context, "places.json")
-
-                    Log.d("PLACES", "Места обновлены из PostgreSQL")
-                } else {
-                    Log.e("PLACES", "Не удалось обновить места с сервера")
-                }
-                val metroSuccess = downloadMetroStationsJson(api, context)
-
-                if (metroSuccess) {
-                    Log.d("METRO", "Станции метро обновлены из PostgreSQL")
-                } else {
-                    Log.e("METRO", "Не удалось обновить станции метро с сервера")
-                }
-            } catch (e: Exception) {
-                Log.e("PLACES", "Ошибка загрузки: ${e.message}", e)
-            } finally {
-                _isLoadingState.value = false
-            }
+            downloadMetroStationsJson(api, context)
         }
     }
 

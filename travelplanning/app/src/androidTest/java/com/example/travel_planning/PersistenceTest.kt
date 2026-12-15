@@ -100,7 +100,7 @@ class PersistenceTest {
 
             repo.saveTrip(tripId, "Trip", "", "", listOf(place("new"), place("new"), place("old")))
             repo.saveTrip(tripId, "Trip", "", "", listOf(place("new")))
-            val saved = events.pending(10)
+            val saved = events.pending(10).filter { it.type == "place_added" }
             assertEquals(2, saved.size)
             assertEquals(setOf("old", "new"), saved.map { it.placeId }.toSet())
             assertTrue(saved.all { it.type == "place_added" && it.category == "Test" })
@@ -197,11 +197,121 @@ class PersistenceTest {
     }
 
     @Test
+    fun recordsOnlyExcludedRecommendationsOnFirstSave() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val repo = tripRepository(db)
+            val recommendations = mapOf("kept" to "Test", "excluded" to "Museum")
+            val id = repo.saveTrip(0, "AI trip", "", "", listOf(place("kept")), recommendations)
+            repo.saveTrip(id, "AI trip", "", "Note", listOf(place("kept")), recommendations)
+            val events = db.interactionEventDao().pending(10)
+            assertEquals(listOf("kept"), events.filter { it.type == "place_added" }.map { it.placeId })
+            val excluded = events.single { it.type == "recommendation_excluded" }
+            assertEquals("excluded", excluded.placeId)
+            assertEquals("Museum", excluded.category)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun failedRecommendationEventRollsBackNewTripAndEvents() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            db.openHelper.writableDatabase.execSQL("""
+                CREATE TRIGGER reject_exclusion BEFORE INSERT ON interaction_event
+                WHEN NEW.type = 'recommendation_excluded' BEGIN SELECT RAISE(ABORT, 'test failure'); END
+            """.trimIndent())
+            val result = runCatching {
+                tripRepository(db).saveTrip(0, "AI trip", "", "", listOf(place("kept")), mapOf("excluded" to "Museum"))
+            }
+            assertTrue(result.isFailure)
+            assertNull(db.placeDao().getByPlaceId("kept"))
+            assertTrue(db.interactionEventDao().pending(10).isEmpty())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun recordsRemovalOnlyAfterLastSavedTripLosesPlace() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val repo = tripRepository(db)
+            val dao = db.interactionEventDao()
+            val museum = place("museum").copy(category = "Музеи")
+            val first = repo.saveTrip(0, "First", "", "", listOf(museum))
+            val second = repo.saveTrip(0, "Second", "", "", listOf(museum))
+            repo.saveTrip(first, "First", "", "Note", listOf(museum))
+            repo.saveTrip(first, "First", "", "", emptyList())
+            assertTrue(dao.pending(20).none { it.type == "place_removed" })
+
+            repo.saveTrip(second, "Second", "", "", emptyList())
+            repo.saveTrip(second, "Second", "", "", emptyList())
+            val removed = dao.pending(20).single { it.type == "place_removed" }
+            assertEquals("museum", removed.placeId)
+            assertEquals("Музеи", removed.category)
+            val before = dao.pending(20).count { it.type == "place_added" }
+            repo.saveTrip(first, "First", "", "", listOf(museum))
+            assertEquals(before + 1, dao.pending(20).count { it.type == "place_added" })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun deletingTripRecordsOnlyPlacesAbsentFromOtherTrips() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val repo = tripRepository(db)
+            val shared = place("shared")
+            val unique = place("unique")
+            val tripId = repo.saveTrip(0, "Trip", "", "", listOf(shared, unique, unique))
+            repo.saveTrip(0, "Other", "", "", listOf(shared))
+            repo.deleteTripById(tripId)
+            repo.deleteTripById(tripId)
+            val removed = db.interactionEventDao().pending(20).filter { it.type == "place_removed" }
+            assertEquals(listOf("unique"), removed.map { it.placeId })
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun failedRemovalEventRollsBackEditingAndDeletion() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
+        try {
+            val repo = tripRepository(db)
+            val dao = db.interactionEventDao()
+            val tripId = repo.saveTrip(0, "Original", "", "", listOf(place("museum")))
+            val originalEvents = dao.pending(20)
+            db.openHelper.writableDatabase.execSQL("""
+                CREATE TRIGGER reject_removed BEFORE INSERT ON interaction_event
+                WHEN NEW.type = 'place_removed' BEGIN SELECT RAISE(ABORT, 'test failure'); END
+            """.trimIndent())
+
+            assertTrue(runCatching {
+                repo.saveTrip(tripId, "Changed", "", "", emptyList())
+            }.isFailure)
+            assertTrue(runCatching { repo.deleteTripById(tripId) }.isFailure)
+            val persisted = requireNotNull(repo.getTripForUI(tripId))
+            assertEquals("Original", persisted.title)
+            assertEquals(listOf("museum"), persisted.places.map { it.id })
+            assertEquals(originalEvents, dao.pending(20))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun draftCanBeReadByNewStoreWithoutCatalog() {
         val store = DraftStore(context)
         val id = store.newId()
         val place = Place("outside", "Outside catalog", "", null, "Test", null, null, emptyList())
-        val draft = TripDraft(Trip(id = 0, title = "Draft", date = "Date", notes = "Notes", places = listOf(place)))
+        val draft = TripDraft(
+            Trip(id = 0, title = "Draft", date = "Date", notes = "Notes", places = listOf(place)),
+            recommendedCategoriesByPlaceId = mapOf(place.id to place.category, "excluded" to "Museum")
+        )
         try {
             store.write(id, draft)
             assertEquals(draft, DraftStore(context).read(id))

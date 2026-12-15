@@ -27,6 +27,7 @@ class TripEditViewModel @Inject constructor(
         ?: savedState.get<String>("DRAFT_ID")
         ?: drafts.newId()
     private val restored = drafts.read(draftId)
+    private val recommendedCategoriesByPlaceId = restored?.recommendedCategoriesByPlaceId.orEmpty()
     private val _tripState = MutableStateFlow(restored?.trip ?: Trip(id = 0, title = "", date = "", notes = "", places = emptyList()))
     val tripState = _tripState.asStateFlow()
     private var originalTrip = restored?.original
@@ -41,7 +42,7 @@ class TripEditViewModel @Inject constructor(
 
     @Synchronized
     private fun setTrip(trip: Trip) {
-        drafts.write(draftId, TripDraft(trip, originalTrip, _defaultTitle.value))
+        drafts.write(draftId, TripDraft(trip, originalTrip, _defaultTitle.value, recommendedCategoriesByPlaceId))
         _tripState.value = trip
     }
 
@@ -78,7 +79,8 @@ class TripEditViewModel @Inject constructor(
     }
 
     suspend fun prepareDefaultTitle() {
-        if (_defaultTitle.value.isNotBlank()) return
+        val title = _defaultTitle.value
+        if (title.isNotBlank() && title != "Новая поездка") return
         _defaultTitle.value = repository.getNextDefaultTripName()
         change { it }
     }
@@ -113,7 +115,10 @@ class TripEditViewModel @Inject constructor(
             it.copy(title = it.title.ifBlank { _defaultTitle.value.ifBlank { "Новая поездка" } },
                 places = places ?: it.places)
         }
-        val id = repository.saveTrip(trip.id, trip.title, trip.date, trip.notes, trip.places.map { it.toEntity() })
+        val id = repository.saveTrip(
+            trip.id, trip.title, trip.date, trip.notes, trip.places.map { it.toEntity() },
+            recommendedCategoriesByPlaceId = recommendedCategoriesByPlaceId
+        )
         val saved = trip.copy(id = id)
         originalTrip = saved
         setTrip(saved)

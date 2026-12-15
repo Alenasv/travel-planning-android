@@ -10,7 +10,12 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
-data class TripDraft(val trip: Trip, val original: Trip? = null, val defaultTitle: String = "")
+data class TripDraft(
+    val trip: Trip,
+    val original: Trip? = null,
+    val defaultTitle: String = "",
+    val recommendedCategoriesByPlaceId: Map<String, String>? = null
+)
 
 @Singleton
 class DraftStore @Inject constructor(@ApplicationContext private val context: Context) {

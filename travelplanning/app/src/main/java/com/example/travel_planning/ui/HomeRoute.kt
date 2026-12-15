@@ -24,13 +24,24 @@ internal fun HomeRoute(
 ) {
     val showDeleteDialog by viewModel.showDeleteDialog.collectAsStateWithLifecycle()
     val trips by viewModel.trips.collectAsStateWithLifecycle()
-    val allPlaces by viewModel.allPlaces.collectAsStateWithLifecycle()
-    val isLoadingState by viewModel.isLoadingState.collectAsStateWithLifecycle()
+    val catalog by viewModel.catalogState.collectAsStateWithLifecycle()
+    val showInterestChoice by viewModel.showInterestChoice.collectAsStateWithLifecycle()
+    val availableInterests by viewModel.availableInterests.collectAsStateWithLifecycle()
     var resetSelection by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     LaunchedEffect(Unit) { viewModel.loadInitialData() }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        if (showInterestChoice) {
+            LaunchedEffect(Unit) { viewModel.loadInterestChoices() }
+            FirstInterestDialog(
+                interests = availableInterests,
+                onSave = viewModel::completeInterestChoice,
+                onSkip = { viewModel.completeInterestChoice(emptyList()) },
+                onRetry = viewModel::loadInterestChoices
+            )
+        }
+
         if (showDeleteDialog) {
             DeleteConfirmationDialog(
                 title = "Удалить выбранные записи?",
@@ -50,8 +61,9 @@ internal fun HomeRoute(
             onGalleryItemClick = onOpenCategory,
             onEditTripClick = onEditTrip,
             trips = trips,
-            allPlaces = allPlaces,
-            isLoadingState = isLoadingState,
+            allPlaces = catalog.places,
+            isLoadingState = catalog.isLoading,
+            onRetryCatalog = viewModel::refreshCatalog,
             onDeleteTrips = viewModel::requestDeleteTrips,
             onSelectionResetCallback = { resetSelection = it },
             onShareTripClick = onShareTrip
